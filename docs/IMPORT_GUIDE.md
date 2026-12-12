@@ -23,6 +23,8 @@ Manual overrides in Settings, conversation details or a connection detail view t
 
 ### Optional public photo sync
 
+For a hosted snapshot, finish any local photo sync before [packing the archive](../providers/cloudflare/README.md#local-preparation). The hosted app cannot call Apify. Visual changes to the app do not require reimporting photos.
+
 1. Set `APIFY_ACTOR=apify~instagram-profile-scraper` and `APIFY_TOKEN` in the ignored project-root `.dev.vars` file. Restart the local server. The token needs access to account details, usage limits and the actor.
 2. Open **Settings → Contact photos → Try one profile**. Confirm to send one pending username. This consumes Apify credit. Check the result and usage before continuing.
 3. **Fetch new photos** skips attempted usernames. **Refresh all** retries unavailable profiles and updates existing pictures. Leave Settings open during the run. Stop finishes the current batch. Before each batch the app checks for a Free account with a spending limit within the included credit and at least $0.25 left after the requested cap. It requests a cap of $0.0026 per username and disables the About add-on. Usage estimates can lag.

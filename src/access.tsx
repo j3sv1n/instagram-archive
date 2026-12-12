@@ -1,3 +1,4 @@
+import { Wordmark } from "./Wordmark";
 import {
   useEffect,
   useState,
@@ -212,7 +213,9 @@ export function Access({ children }: { children: ReactNode }) {
     <div className="lockscreen">
       <section className="login">
         <img alt="" src="/192.png" width={58} height={58} />
-        <h1>Instagram Archive</h1>
+        <h1>
+          <Wordmark />
+        </h1>
         {status.username && <strong>@{status.username}</strong>}
         <h2>{status.setup ? "Protect your archive" : "Welcome back"}</h2>
         {status.setup && (

@@ -87,7 +87,7 @@ If you are upgrading from the old emulator, first follow the [one-time conversio
 
 ## Privacy
 
-The archive requires a password. The imported username and setup status are visible before login. The first person to complete setup controls the archive. Keep it bound to loopback on a trusted computer and avoid public tunnels or port forwarding. The app does not encrypt files on disk.
+The archive requires a password. On the local server, the imported username and setup status are visible before login. The first person to complete local setup controls the archive. The optional Cloudflare deployment hides the username before login and requires offline password setup. Keep it bound to loopback on a trusted computer and avoid public tunnels or port forwarding. The app does not encrypt files on disk.
 
 Keep original exports in `data/` and private runtime files in `.private/`. Both directories are ignored by Git. Review staged files before publishing and avoid sharing a ZIP of your working folder. Git ignore rules do not apply to manually created ZIPs or remove previously tracked files.
 
@@ -96,6 +96,10 @@ Keep original exports in `data/` and private runtime files in `.private/`. Both 
 The included server listens on loopback. You can run it on another machine by moving the whole private archive directory with the server stopped. Keep the database and media outside the public web root. Other hosting environments can implement the [storage interfaces](src/storage.ts) and provide their own request authorization.
 
 A separately installed [Cloudflare Free adapter](providers/cloudflare/README.md) prepares and checks an optional hosted snapshot. It has its own dependencies and quota checks. The main app can be built, imported, tested and run without that directory.
+
+## Interface
+
+The sign-in screen, expanded sidebar and mobile header display “Instagram” with “Archive” directly below it. The compact sidebar uses the camera icon. The app serves [Space Grotesk](public/space-grotesk-license.txt) locally with the rest of the UI. No external font service is required.
 
 ## Documentation
 

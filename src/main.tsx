@@ -1,3 +1,4 @@
+import { Wordmark } from "./Wordmark";
 import {
   useCallback,
   useState,
@@ -1249,9 +1250,9 @@ function AppView() {
       }
     >
       <nav>
-        <a className="brand" href="#home">
+        <a className="brand" href="#home" aria-label="Instagram Archive">
           <CameraIcon />
-          <span>Instagram</span>
+          <Wordmark />
         </a>
         {nav.map(([key, Icon]) => (
           <a
@@ -1280,7 +1281,7 @@ function AppView() {
       </nav>
       <div className="mobile">
         <a className="word" href="#home">
-          Instagram
+          <Wordmark />
         </a>
         <a href="#activity">
           <Heart />

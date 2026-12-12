@@ -89,6 +89,19 @@ for (const width of [1360, 820, 390])
     });
     await page.setViewportSize({ width, height: 850 });
     await page.goto(base);
+    await expect(page.locator("nav")).toBeVisible();
+    const mark = page.locator(".wordmark:visible");
+    if (width === 820) {
+      await expect(mark).toHaveCount(0);
+    } else {
+      await expect(mark).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const title = await mark.locator("span").boundingBox();
+      const subtitle = await mark.locator("small").boundingBox();
+      expect(subtitle!.x).toBeCloseTo(title!.x, 1);
+      expect(subtitle!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+      await expect(mark.locator("small")).toHaveText("Archive");
+    }
     for (const [path, selector] of [
       ["home", ".post"],
       ["profile", ".tiles button"],

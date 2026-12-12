@@ -42,6 +42,8 @@ python3 setup.py
 
 Enter the returned D1 and KV IDs and choose your hosted password locally. Keep the generated host.jsonc backed up. It contains resource IDs and the stable public password salt. The private owner.sql contains only the salted verifier and its salt. Public password setup is disabled. The browser uses PBKDF2-SHA256 with 600,000 iterations over HTTPS. Change the password later in Settings.
 
+If you already created a Worker, change only the top-level `name` in the generated `host.jsonc` to match that Worker before copying the configuration into GitHub. Keep the shared `wrangler.jsonc` unchanged. Deploying replaces the existing Worker code, so verify the name and account first.
+
 Run these once from the same directory. Stop if any command fails. Do not replay the seed against a populated database.
 
 ```sh
@@ -64,7 +66,7 @@ Use the included GitHub Actions workflow as the only deployment integration. Dis
 
 Keep the token private. Restrict repository write access to trusted maintainers. Keep GitHub Actions within your included minutes. Push the workflow and app to main after configuration. Only pushes to main deploy. Open the workers.dev URL in the successful Actions log and sign in with your password. No email verification or Apify token is needed. Repositories without ARCHIVE_CONFIG skip deployment.
 
-Code updates preserve hosted data and credentials. New local imports, media, and schema changes require separate handling. Automated snapshot replacement is unsupported.
+The workflow builds the frontend, including the locally bundled wordmark font. UI changes need no snapshot upload. Code updates preserve hosted data and credentials. New local imports, media, and schema changes require separate handling. Automated snapshot replacement is unsupported.
 
 ## Existing emulator data
 

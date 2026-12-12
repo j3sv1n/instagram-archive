@@ -25,6 +25,9 @@ test("setup, lock, rotate, revoke, throttle, logout", async ({
   expect((await post("setup", { password: "short" })).status()).toBe(400);
   await page.goto(base);
   await expect(page.getByText("@sample.archive")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Instagram Archive" }),
+  ).toBeVisible();
   await page.getByLabel("New password", { exact: true }).fill(pass);
   await page.getByLabel("Confirm new password").fill("different password");
   await page.getByRole("button", { name: "Set password" }).click();
