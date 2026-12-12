@@ -5,16 +5,18 @@ export type PhotoEnv = {
   MEDIA: MediaStore;
   APIFY_ACTOR?: string;
   APIFY_TOKEN?: string;
+  photoBatchSize?: 4 | 10;
 };
-const batchSize = 10;
+export const profileActor = "apify~instagram-profile-scraper";
+const maxBatchSize = 10;
 const maxSize = 5 * 1024 * 1024;
 const handlePattern = /^[a-z0-9_.]{1,30}$/;
-function ready(env: PhotoEnv) {
-  return (
-    !!env.APIFY_TOKEN &&
-    !!env.APIFY_ACTOR &&
-    /^[a-zA-Z0-9_~-]+$/.test(env.APIFY_ACTOR)
-  );
+function configurationError(env: PhotoEnv) {
+  if (!env.APIFY_TOKEN?.trim())
+    return "Apify API key is missing. Set APIFY_TOKEN on the server to enable photo sync.";
+  if (env.APIFY_ACTOR !== profileActor)
+    return "Set APIFY_ACTOR to " + profileActor + " to enable photo sync.";
+  return null;
 }
 async function limited(response: Response, limit: number) {
   if (
@@ -89,12 +91,7 @@ export async function fetchPortraits(
   names: string[],
   send: typeof fetch = fetch,
 ) {
-  if (
-    !ready(env) ||
-    env.APIFY_ACTOR !== "apify~instagram-profile-scraper" ||
-    !names.length ||
-    names.length > batchSize
-  )
+  if (configurationError(env) || !names.length || names.length > maxBatchSize)
     throw new BudgetError();
   const cap = (names.length * 26) / 10000;
   await verifyFreeBudget(env, cap, send);
@@ -126,6 +123,7 @@ export async function fetchPortraits(
     const image = row?.profilePicUrlHD || row?.profilePicUrl;
     if (!names.includes(name) || found.has(name) || typeof image !== "string")
       continue;
+    let storing = false;
     try {
       const url = new URL(image);
       if (
@@ -156,6 +154,7 @@ export async function fetchPortraits(
         new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
         (x) => x.toString(16).padStart(2, "0"),
       ).join("");
+      storing = true;
       if (!(await env.MEDIA.head(key)))
         await env.MEDIA.put(key, bytes, {
           httpMetadata: { contentType: mime },
@@ -164,7 +163,8 @@ export async function fetchPortraits(
         .bind(key, mime, bytes.length)
         .run();
       found.set(name, key);
-    } catch {
+    } catch (error) {
+      if (storing) throw error;
       /* An unavailable image must not replace a cached photo. */
     }
   }
@@ -175,7 +175,13 @@ export const portraits = new Hono<{ Bindings: PhotoEnv }>()
     const stats = await c.env.DB.prepare(
       "SELECT count(*) total,count(asset) cached,count(*)-count(attempted) pending,max(retrieved) latest FROM portraits",
     ).first();
-    return c.json({ ...stats, configured: ready(c.env), batchSize });
+    const reason = configurationError(c.env);
+    return c.json({
+      ...stats,
+      configured: !reason,
+      reason,
+      batchSize: c.env.photoBatchSize ?? maxBatchSize,
+    });
   })
   .post("/link", async (c) => {
     if (Number(c.req.header("content-length") || Infinity) > 1024)
@@ -217,8 +223,9 @@ export const portraits = new Hono<{ Bindings: PhotoEnv }>()
     return c.json({ ok: true });
   })
   .post("/sync", async (c) => {
-    if (!ready(c.env))
-      return c.json({ error: "Configure a provider first." }, 409);
+    const reason = configurationError(c.env);
+    if (reason) return c.json({ error: reason }, 409);
+    const batchSize = c.env.photoBatchSize ?? maxBatchSize;
     const { mode = "", cursor = "" } = c.req.query();
     if (
       !["new", "refresh", "sample"].includes(mode) ||
@@ -279,7 +286,7 @@ export const portraits = new Hono<{ Bindings: PhotoEnv }>()
       return c.json(
         {
           error:
-            "Photo provider failed. Check the actor, token and quota before retrying.",
+            "Photo sync failed. Check the provider and storage quotas before retrying.",
         },
         502,
       );

@@ -81,7 +81,7 @@ Use a separate project folder for a different account.
 ## Settings
 
 - **Security** lets you log out or change your password. Changing the password signs out other sessions. Sessions expire after 12 hours.
-- **Contact photos** lets you fetch public avatars once and refresh them manually. External lookups are optional and disabled until configured. [Photo sync instructions](docs/IMPORT_GUIDE.md#photos) explain provider costs, privacy and chat matching.
+- **Contact photos** lets you fetch public avatars once and refresh them manually. External lookups are optional. If the Apify key is missing, Settings explains why sync is unavailable. The [hosted version](providers/cloudflare/README.md#optional-hosted-photo-sync) uses a separate Worker secret. [Photo sync instructions](docs/IMPORT_GUIDE.md#photos) explain provider costs, privacy and chat matching.
 
 If you are upgrading from the old emulator, first follow the [one-time conversion instructions](providers/cloudflare/README.md#existing-emulator-data). For a portable archive upgrade, run `npm run migrate` and restart the server. Set the first password on your own computer before granting anyone access. There is no password recovery service.
 
@@ -99,7 +99,7 @@ A separately installed [Cloudflare Free adapter](providers/cloudflare/README.md)
 
 ## Interface
 
-The sign-in screen, expanded sidebar and mobile header display “Instagram” with “Archive” directly below it. The compact sidebar uses the camera icon. The app serves [Space Grotesk](public/space-grotesk-license.txt) locally with the rest of the UI. No external font service is required.
+The splash screen, sign-in screen, expanded sidebar and mobile header display “Instagram” with “Archive” directly below it. The compact sidebar uses the camera icon. The app serves [Space Grotesk](public/space-grotesk-license.txt) locally with the rest of the UI. No external font service is required.
 
 ## Documentation
 

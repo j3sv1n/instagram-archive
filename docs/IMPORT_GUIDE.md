@@ -23,12 +23,12 @@ Manual overrides in Settings, conversation details or a connection detail view t
 
 ### Optional public photo sync
 
-For a hosted snapshot, finish any local photo sync before [packing the archive](../providers/cloudflare/README.md#local-preparation). The hosted app cannot call Apify. Visual changes to the app do not require reimporting photos.
+To include local photos in a new hosted snapshot, finish syncing before [packing the archive](../providers/cloudflare/README.md#local-preparation). Alternatively, enable [hosted sync](../providers/cloudflare/README.md#optional-hosted-photo-sync) with a Worker secret and skip the local configuration below.
 
 1. Set `APIFY_ACTOR=apify~instagram-profile-scraper` and `APIFY_TOKEN` in the ignored project-root `.dev.vars` file. Restart the local server. The token needs access to account details, usage limits and the actor.
 2. Open **Settings → Contact photos → Try one profile**. Confirm to send one pending username. This consumes Apify credit. Check the result and usage before continuing.
 3. **Fetch new photos** skips attempted usernames. **Refresh all** retries unavailable profiles and updates existing pictures. Leave Settings open during the run. Stop finishes the current batch. Before each batch the app checks for a Free account with a spending limit within the included credit and at least $0.25 left after the requested cap. It requests a cap of $0.0026 per username and disables the About add-on. Usage estimates can lag.
-4. Only public handles are submitted, in batches of ten. The server downloads images only from allowed HTTPS Instagram or Facebook CDN hosts, verifies image signatures and caches them under `.private/archive/media/`. Missing images retain prior cached photos. A failed actor request stops the run. Check the provider before retrying.
+4. Only public handles are submitted, in batches of up to ten locally or four on the Worker. The server downloads images only from allowed HTTPS Instagram or Facebook CDN hosts, verifies image signatures and caches them under `.private/archive/media/` locally or in KV on Cloudflare. Missing images retain prior cached photos. A failed actor request stops the run. Check the provider before retrying.
 
 The importer indexes usernames in contact lists. Automatic direct-chat links require agreement between a contact handle, thread title and normalized export folder name. This is a heuristic. A current username may belong to another person. To correct a match, open the chat information panel and save a public username or clear it to unlink. New handles are included in the next sync. Display names alone and message text are never sent.
 

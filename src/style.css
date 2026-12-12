@@ -147,13 +147,19 @@ nav button:hover,
   flex-direction: column;
   align-items: flex-start;
   vertical-align: middle;
-  font: 700 29px/1 "Space Grotesk", sans-serif;
+  font:
+    700 29px/1 "Space Grotesk",
+    sans-serif;
   letter-spacing: -0.055em;
 }
 .wordmark small {
   margin-top: 3px;
   color: var(--sub);
-  font: 400 13px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font:
+    400 13px/1 "Helvetica Neue",
+    Helvetica,
+    Arial,
+    sans-serif;
   letter-spacing: 0.035em;
 }
 .brand {
@@ -920,5 +926,52 @@ aside .tabs {
   .login {
     border: 0;
     padding: 15px;
+  }
+}
+
+.splash {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    ellipse 220px 170px at 50% calc(50% - 48px),
+    #b14bf510,
+    transparent
+  );
+}
+.splash img {
+  border-radius: 22%;
+  box-shadow: 0 10px 32px #d62f791f;
+  margin-bottom: 20px;
+}
+.splash .wordmark {
+  font-size: 32px;
+}
+.splash-track {
+  width: 120px;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--rule);
+  margin-top: 32px;
+  overflow: hidden;
+}
+.splash-track::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffac35, #f53278, #9649fa);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splash-track::after {
+    width: 55%;
+    animation: loading-slide 1.45s ease-in-out infinite alternate;
+  }
+}
+@keyframes loading-slide {
+  to {
+    transform: translateX(82%);
   }
 }

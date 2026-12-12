@@ -1,4 +1,4 @@
-import { Wordmark } from "./Wordmark";
+import { Splash, Wordmark } from "./Wordmark";
 import {
   useCallback,
   useState,
@@ -1219,12 +1219,12 @@ function AppView() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   if (!state)
-    return (
-      <p className="empty">
-        {error
-          ? "Archive unavailable. Check your local server and database."
-          : "Opening archive…"}
+    return error ? (
+      <p className="empty" role="alert">
+        Archive unavailable. Please check your connection and reload.
       </p>
+    ) : (
+      <Splash />
     );
   data = state;
   save = async (id, value) => {

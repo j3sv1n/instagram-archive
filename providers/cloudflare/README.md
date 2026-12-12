@@ -21,7 +21,7 @@ The adapter build is a Wrangler dry run. The simulation uses disposable local re
 
 ## Storage and limits
 
-The seed groups up to 160 records per timeline block, keeps related media and reactions together, and indexes content with FTS5 per block. An ID directory resolves search jumps and pagination. Search checks individual records after prefix matching candidate pages. Tokenization can differ from the standalone SQLite search, especially for accents. Broad filters can still consume significant read quota. Media is grouped into content-addressed packs targeting 4 MiB. Range playback fetches the containing pack and returns the requested bytes. Manual photos use individual keys. Paid third-party photo retrieval is disabled in this adapter.
+The seed groups up to 160 records per timeline block, keeps related media and reactions together, and indexes content with FTS5 per block. An ID directory resolves search jumps and pagination. Search checks individual records after prefix matching candidate pages. Tokenization can differ from the standalone SQLite search, especially for accents. Broad filters can still consume significant read quota. Media is grouped into content-addressed packs targeting 4 MiB. Range playback fetches the containing pack and returns the requested bytes. Manual and newly retrieved photos use individual keys.
 
 The packer checks a conservative 450 MB SQLite limit, 900 MB KV limit and 900 initial KV writes. It reports estimated row writes separately. The simulator flags runs above 90,000 emulated writes. These checks assume empty dedicated resources. They cannot determine remaining account quotas, plan status, real CPU limits, provider-side import costs or future pricing. Stay on Workers Free and check account-wide headroom. Avoid paid subscriptions or automatic upgrades. If limits are exceeded, expect requests or imports to stop. Use the published [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [KV](https://developers.cloudflare.com/kv/platform/limits/) limits.
 
@@ -67,6 +67,14 @@ Use the included GitHub Actions workflow as the only deployment integration. Dis
 Keep the token private. Restrict repository write access to trusted maintainers. Keep GitHub Actions within your included minutes. Push the workflow and app to main after configuration. Only pushes to main deploy. Open the workers.dev URL in the successful Actions log and sign in with your password. No email verification or Apify token is needed. Repositories without ARCHIVE_CONFIG skip deployment.
 
 The workflow builds the frontend, including the locally bundled wordmark font. UI changes need no snapshot upload. Code updates preserve hosted data and credentials. New local imports, media, and schema changes require separate handling. Automated snapshot replacement is unsupported.
+
+## Optional hosted photo sync
+
+With no Worker secret, Settings shows that the Apify API key is missing. Existing pictures and manual uploads still work. A local `.dev.vars` file does not configure the Worker.
+
+To opt in, add `APIFY_TOKEN` as a secret on the deployed Worker. Keep it out of `host.jsonc`, GitHub variables and source control. The Worker selects the supported profile scraper automatically. In **Settings → Contact photos**, try one profile first. The app sends usernames only after confirmation. Review the [credit checks and privacy notes](../../docs/IMPORT_GUIDE.md#optional-public-photo-sync).
+
+Hosted batches contain up to four usernames. New photos consume KV storage and writes, and D1 stores their associations. Batching does not enforce an account-wide quota. Check available headroom before starting, especially for large lists. After a quota failure, wait for capacity before using **Fetch new photos** again. Hosted changes stay on the Worker’s storage and do not update your local copy.
 
 ## Existing emulator data
 

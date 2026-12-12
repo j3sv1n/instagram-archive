@@ -23,7 +23,21 @@ test("setup, lock, rotate, revoke, throttle, logout", async ({
   const post = (action: string, data: object) =>
     api.post(base + "/api/auth/" + action, { headers: { Origin: base }, data });
   expect((await post("setup", { password: "short" })).status()).toBe(400);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/auth/status", async (route) => {
+    await gate;
+    await route.continue();
+  });
   await page.goto(base);
+  const splash = page.getByRole("status", {
+    name: "Loading Instagram Archive",
+  });
+  await expect(splash).toBeVisible();
+  await expect(splash.locator("small")).toHaveText("Archive");
+  release();
   await expect(page.getByText("@sample.archive")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Instagram Archive" }),

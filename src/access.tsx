@@ -1,4 +1,4 @@
-import { Wordmark } from "./Wordmark";
+import { Splash, Wordmark } from "./Wordmark";
 import {
   useEffect,
   useState,
@@ -201,12 +201,12 @@ export function Access({ children }: { children: ReactNode }) {
     };
   }, []);
   if (!status)
-    return (
-      <p className="empty">
-        {failed
-          ? "Unable to reach the archive. Please reload."
-          : "Opening archive…"}
+    return failed ? (
+      <p className="empty" role="alert">
+        Unable to reach the archive. Please reload.
       </p>
+    ) : (
+      <Splash />
     );
   if (status.signedIn) return <>{children}</>;
   return (
@@ -271,6 +271,7 @@ type Stats = {
   pending: number;
   latest: number | null;
   configured: boolean;
+  reason: string | null;
   batchSize: number;
 };
 export function PhotoSettings() {
@@ -360,11 +361,7 @@ export function PhotoSettings() {
             cached photo.
           </p>
           {!stats.configured ? (
-            <p className="muted">
-              To enable lookups, configure APIFY_ACTOR and APIFY_TOKEN in the
-              server’s private environment and restart. No usernames have been
-              sent by this screen.
-            </p>
+            <p className="muted">{stats.reason}</p>
           ) : (
             <>
               <p>
