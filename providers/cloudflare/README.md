@@ -25,11 +25,46 @@ The seed groups up to 160 records per timeline block, keeps related media and re
 
 The packer checks a conservative 450 MB SQLite limit, 900 MB KV limit and 900 initial KV writes. It reports estimated row writes separately. The simulator flags runs above 90,000 emulated writes. These checks assume empty dedicated resources. They cannot determine remaining account quotas, plan status, real CPU limits, provider-side import costs or future pricing. Stay on Workers Free and check account-wide headroom. Avoid paid subscriptions or automatic upgrades. If limits are exceeded, expect requests or imports to stop. Use the published [Workers](https://developers.cloudflare.com/workers/platform/limits/), [D1](https://developers.cloudflare.com/d1/platform/pricing/) and [KV](https://developers.cloudflare.com/kv/platform/limits/) limits.
 
-## Authentication and scope
+## Deploy once
 
-The Worker requires a configured Access issuer and audience, an Access policy restricted to the owner, and a stable independent ARCHIVE_SALT of 32 random bytes encoded as 64 lowercase hex digits. Example binding IDs are placeholders. The adapter rejects missing configuration. Behind Access, first use creates a separate password for the hosted copy. The browser derives a credential using PBKDF2-SHA256 with 600,000 iterations and the per-instance salt, reducing Worker CPU use. Treat that credential as password-equivalent and require HTTPS. The server stores a salted verifier. Changing the instance salt invalidates existing password verification.
+Use Workers Free and activate a workers.dev subdomain in the Cloudflare dashboard. Keep the portable archive as your source. Finish photo sync and run [local preparation](#local-preparation) first. Check your remaining account quotas. Use fresh resources for the first import. The commands below create remote resources and upload private data to Cloudflare.
 
-Snapshot SQL targets a fresh database. In-place synchronization to a hosted copy, preserving hosted changes across snapshot replacements, actual billing and live Access behavior are unverified. The portable store supports incremental imports. No remote provisioning or deployment is performed by these tools.
+From the repository root, run these commands and decline any prompts to modify the tracked Wrangler configuration.
+
+```sh
+cd providers/cloudflare
+npx wrangler login
+npx wrangler whoami
+npx wrangler d1 create archive --no-update-config
+npx wrangler kv namespace create MEDIA --no-update-config
+python3 setup.py
+```
+
+Enter the returned D1 and KV IDs and choose your hosted password locally. Keep the generated host.jsonc backed up. It contains resource IDs and the stable public password salt. The private owner.sql contains only the salted verifier and its salt. Public password setup is disabled. The browser uses PBKDF2-SHA256 with 600,000 iterations over HTTPS. Change the password later in Settings.
+
+Run these once from the same directory. Stop if any command fails. Do not replay the seed against a populated database.
+
+```sh
+npx wrangler d1 execute archive --config host.jsonc --remote --file ../../.private/free-snapshot/seed.sql
+npx wrangler d1 execute archive --config host.jsonc --remote --file ../../.private/owner.sql
+for file in ../../.private/free-snapshot/kv-*.json; do
+  npx wrangler kv bulk put "$file" --binding MEDIA --config host.jsonc --remote || break
+done
+```
+
+## GitHub deployment
+
+Use the included GitHub Actions workflow as the only deployment integration. Disable any existing Cloudflare Git builds. In GitHub repository **Settings → Secrets and variables → Actions**, add the following.
+
+| Type | Name | Value |
+| --- | --- | --- |
+| Repository secret | CLOUDFLARE_ACCOUNT_ID | Account ID from Wrangler whoami |
+| Repository secret | CLOUDFLARE_API_TOKEN | [Edit Cloudflare Workers token](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) scoped to your account |
+| Repository variable | ARCHIVE_CONFIG | Entire contents of providers/cloudflare/host.jsonc |
+
+Keep the token private. Restrict repository write access to trusted maintainers. Keep GitHub Actions within your included minutes. Push the workflow and app to main after configuration. Only pushes to main deploy. Open the workers.dev URL in the successful Actions log and sign in with your password. No email verification or Apify token is needed. Repositories without ARCHIVE_CONFIG skip deployment.
+
+Code updates preserve hosted data and credentials. New local imports, media, and schema changes require separate handling. Automated snapshot replacement is unsupported.
 
 ## Existing emulator data
 

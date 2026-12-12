@@ -1,0 +1,37 @@
+name: Deploy archive
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.ARCHIVE_CONFIG != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci && npm ci --prefix providers/cloudflare
+      - run: npm run check && npm run check --prefix providers/cloudflare
+      - run: npx vitest run providers/cloudflare/access.test.ts
+      - run: npm run build
+      - name: Publish code and static assets
+        working-directory: providers/cloudflare
+        env:
+          ARCHIVE_CONFIG: ${{ vars.ARCHIVE_CONFIG }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          printf '%s\n' "$ARCHIVE_CONFIG" > host.jsonc
+          npx wrangler deploy --config host.jsonc

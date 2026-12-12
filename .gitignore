@@ -60,3 +60,5 @@ Desktop.ini
 # Temporary phone-testing files, including generated passwords and certificates
 /lan/
 /.private/lan/
+
+/providers/cloudflare/host.jsonc

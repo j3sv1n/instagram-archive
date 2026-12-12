@@ -51,9 +51,13 @@ export const auth = new Hono<{ Bindings: Bindings }>()
   .get("/status", async (c) => {
     const db = c.env.DB;
     const owner = await db.prepare("SELECT version FROM owner").first();
-    const profile = await db
-      .prepare("SELECT username FROM profiles ORDER BY rowid DESC LIMIT 1")
-      .first<{ username: string }>();
+    if (c.env.clientSalt && !owner)
+      return c.json({ error: "Archive not provisioned" }, 503);
+    const profile = c.env.clientSalt
+      ? null
+      : await db
+          .prepare("SELECT username FROM profiles ORDER BY rowid DESC LIMIT 1")
+          .first<{ username: string }>();
     return c.json({
       username: profile?.username || "",
       clientSalt: c.env.clientSalt,
@@ -72,6 +76,7 @@ export const auth = new Hono<{ Bindings: Bindings }>()
   })
   .post("/:action", async (c) => {
     const action = c.req.param("action");
+    if (action === "setup" && c.env.clientSalt) return c.notFound();
     if (!["setup", "login", "change"].includes(action)) return c.notFound();
     if (
       !c.req.header("content-type")?.startsWith("application/json") ||
