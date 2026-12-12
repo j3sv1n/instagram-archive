@@ -1373,12 +1373,6 @@ function Browse({
   return (
     <main className="browse">
       {screen === "profile" ? <Me /> : <h1>{title[screen]}</h1>}
-      {screen === "contacts" && (
-        <p className="muted">
-          Search any part of a username. Dots and underscores are optional.
-          Usernames may have changed hands since export.
-        </p>
-      )}
       <div className="filters">
         {!grid && (
           <Input
