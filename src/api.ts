@@ -1,3 +1,9 @@
+import {
+  anniversaries,
+  localDashboard,
+  overview,
+  type DashboardQueries,
+} from "./dashboard";
 import { contactCategories, handleMatch, handleNeedle } from "./contacts";
 import { auth, validSession } from "./auth";
 import { portraits, type PhotoEnv } from "./portraits";
@@ -5,6 +11,7 @@ import { Hono } from "hono";
 type Env = PhotoEnv & {
   clientSalt?: string;
   reader?: {
+    dashboard: DashboardQueries;
     counts: string;
     stories: "days";
     records: (query: Record<string, string>) => Promise<Entry[]>;
@@ -80,6 +87,23 @@ export function createApp(local = false) {
   app.route("/api/auth", auth);
   app.route("/api/portraits", portraits);
   return app
+    .get("/api/dashboard", async (c) => {
+      const { DB, reader } = c.env;
+      return c.json(
+        await overview(DB, reader?.dashboard ?? localDashboard(DB)),
+      );
+    })
+    .get("/api/memory", async (c) => {
+      const skip = c.req.query("skip") || "";
+      if (skip && !hash.test(skip))
+        return c.json({ error: "Invalid memory" }, 400);
+      const queries = c.env.reader?.dashboard ?? localDashboard(c.env.DB);
+      const anniversary = skip
+        ? null
+        : await queries.memory(anniversaries(new Date()), "");
+      const item = anniversary ?? (await queries.memory([], skip));
+      return c.json({ item, anniversary: !!anniversary });
+    })
     .get("/api/profile", async (c) => {
       const db = c.env.DB;
       const [user, stats, imports, storage, prefs, people] = await db.batch<

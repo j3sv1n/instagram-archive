@@ -130,7 +130,7 @@ for (const width of [1360, 820, 390])
       await expect(mark.locator("small")).toHaveText("Archive");
     }
     for (const [path, selector] of [
-      ["home", ".post"],
+      ["home", ".dashboard .insights"],
       ["profile", ".tiles button"],
       ["stories", ".tiles button"],
       ["messages", ".thread"],
@@ -163,6 +163,35 @@ for (const width of [1360, 820, 390])
     }
     expect(errors).toEqual([]);
   });
+test("dashboard memories, shortcuts and search", async ({ page }) => {
+  test.skip(!isolated, "Synthetic dashboard only");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(base);
+  await expect(page.getByRole("heading", { name: "Home" })).toHaveCount(0);
+  await expect(page.locator(".dash-recent .thread")).toHaveCount(1);
+  await expect(page.locator(".shortcuts a")).toHaveCount(6);
+  await expect(page.locator(".insights")).toContainText("100 messages");
+  await expect(page.locator(".memory-link")).toBeVisible();
+  const first = await (await page.request.get(base + "/api/memory")).json();
+  const second = await (
+    await page.request.get(base + "/api/memory?skip=" + first.item.id)
+  ).json();
+  expect(second.item.id).not.toEqual(first.item.id);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/memory?skip=")),
+    page.getByRole("button", { name: "Shuffle memories" }).click(),
+  ]);
+  await page.locator('.shortcuts a[href="#activity/likes"]').click();
+  await expect(page.locator(".row small").first()).toContainText("Liked posts");
+  await page.goBack();
+  await page.locator(".dash-search input").fill("skyblue42");
+  await page.getByRole("button", { name: "Search archive" }).click();
+  await expect(page.getByPlaceholder("Search the archive")).toHaveValue(
+    "skyblue42",
+  );
+  await expect(page.locator(".row")).toHaveCount(2);
+  expect(page.url()).not.toContain("skyblue42");
+});
 test("calendar, fullscreen and back navigation", async ({ page }) => {
   await page.goto(base + "/#stories");
   await page.locator(".calendar summary").click();
