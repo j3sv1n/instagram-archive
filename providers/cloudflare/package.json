@@ -1,0 +1,15 @@
+{
+  "name": "archive-cloudflare",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "jose": "^6.3.1",
+    "miniflare": "^5.20261208.1",
+    "wrangler": "^4.173.1"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "build": "wrangler deploy --dry-run --outdir ../../.private/free-bundle"
+  }
+}

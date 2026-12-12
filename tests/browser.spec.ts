@@ -1,0 +1,134 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+const isolated = process.env.ARCHIVE_SYNTHETIC === "1";
+const base = isolated ? "http://127.0.0.1:8798" : "http://127.0.0.1:8787";
+const generated = randomUUID();
+
+test.beforeEach(async ({ context }) => {
+  const password = isolated ? generated : process.env.ARCHIVE_TEST_PASSWORD;
+  const status = await (
+    await context.request.get(base + "/api/auth/status")
+  ).json();
+  if (isolated) expect(status.username).toEqual("sample.archive");
+  if (!password)
+    throw Error("Set ARCHIVE_TEST_PASSWORD to run populated archive tests.");
+  const response = await context.request.post(
+    base + "/api/auth/" + (isolated && status.setup ? "setup" : "login"),
+    {
+      headers: { Origin: base },
+      data: { password },
+    },
+  );
+  expect(response.status()).toBe(200);
+});
+test.afterEach(async ({ context }) => {
+  await context.request.post(base + "/api/auth/logout", {
+    headers: { Origin: base },
+  });
+});
+test("archive API, ordering, range and search", async ({ context }) => {
+  const request = context.request;
+  const get = async (path: string) => {
+    const r = await request.get(base + "/api/" + path);
+    expect(r.ok()).toBe(true);
+    return r.json();
+  };
+  const profile = await get("profile");
+  expect(Boolean(profile.user.username)).toBe(true);
+  const thread = (await get("threads")).items[0];
+  const newest = (await get("records?thread=" + thread.id)).items;
+  expect(newest.length).toBeGreaterThan(0);
+  expect(
+    newest.every(
+      (r: { ts: number }, i: number) => !i || r.ts <= newest[i - 1].ts,
+    ),
+  ).toBe(true);
+  const page = (await get("records?category=messages")).items;
+  const next = (await get("records?category=messages&before=" + page.at(-1).id))
+    .items;
+  expect(new Set([...page, ...next].map((r) => r.id)).size).toBe(
+    page.length + next.length,
+  );
+  expect((await get("records?q=the")).items.length).toBeGreaterThan(0);
+  for (const kind of [
+    "posts",
+    "stories",
+    "followers",
+    "following",
+    "saved_posts",
+  ]) {
+    const rows = (await get("records?category=" + kind)).items;
+    expect(rows.length).toBeGreaterThan(0);
+    if (kind === "stories" || kind === "posts") {
+      const asset = JSON.parse(rows[0].media)[0];
+      const res = await request.get(base + "/api/media/" + asset.id, {
+        headers: { Range: "bytes=0-9" },
+      });
+      expect(res.status()).toBe(206);
+      expect((await res.body()).length).toBe(10);
+      expect(res.headers()["cache-control"]).toContain("no-store");
+    }
+  }
+});
+for (const width of [1360, 820, 390])
+  test("layout " + width, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.name));
+    page.on("console", (m) => {
+      if (m.type() === "error")
+        errors.push(
+          "console " +
+            (m
+              .text()
+              .match(
+                /net::[A-Z_]+|status of [0-9]+|Minified React error #[0-9]+/,
+              )?.[0] ?? "unexpected") +
+            " " +
+            new URL(page.url()).hash.split("/")[0],
+        );
+    });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(base);
+    for (const [path, selector] of [
+      ["home", ".post"],
+      ["profile", ".tiles button"],
+      ["stories", ".tiles button"],
+      ["messages", ".thread"],
+      ["saved", ".row"],
+      ["activity", ".row"],
+      ["settings", "details"],
+    ]) {
+      await page.goto(base + "/#" + path);
+      await page.locator(selector).first().waitFor({ timeout: 12000 });
+      if (path === "messages") {
+        await page.locator(".thread").first().click();
+        await page.locator(".bubblewrap").first().waitFor();
+      }
+      await page.waitForTimeout(350);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      ).toBe(true);
+      if (["messages", "profile", "home"].includes(path))
+        await page.screenshot({
+          path: ".private/" + path + width + ".png",
+          style:
+            "img,video{filter:blur(32px)} body *:not(svg):not(path):not(button):not(nav *){text-shadow:0 0 9px #888;-webkit-text-fill-color:transparent} input{visibility:hidden}",
+        });
+    }
+    expect(errors).toEqual([]);
+  });
+test("calendar, fullscreen and back navigation", async ({ page }) => {
+  await page.goto(base + "/#stories");
+  await page.locator(".calendar summary").click();
+  await page.locator(".calendar div button:enabled").first().click();
+  const count = await page.locator(".calendar .picked").getAttribute("title");
+  await expect(page.locator(".tiles button")).toHaveCount(
+    Number(count?.split(" ")[0]),
+  );
+  await page.locator(".tiles button").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

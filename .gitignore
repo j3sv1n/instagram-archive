@@ -1,0 +1,62 @@
+# Original backups, private media and local storage
+/data/
+/.private/
+.wrangler/
+/exports/
+/backups/
+/screenshots/
+*.zip
+*.sqlite*
+*.db
+*.db-*
+
+# Local notes, source-specific audit and machine setup
+/DEVELOPMENT_STATUS.md
+/docs/DATA_AUDIT.md
+/AGENTS.md
+/PROJECT_SPEC.md
+/env.sh
+.codex/
+.agents/
+.aws/
+
+# Credentials and environment overrides
+.env*
+!.env.example
+.dev.vars*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dependencies, builds and caches
+node_modules/
+dist/
+.vite/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+*.tsbuildinfo
+
+# Test output and logs
+test-results/
+playwright-report/
+blob-report/
+coverage/
+.coverage
+*.log
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+
+# Temporary phone-testing files, including generated passwords and certificates
+/lan/
+/.private/lan/

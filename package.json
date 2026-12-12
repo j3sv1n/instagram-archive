@@ -1,0 +1,41 @@
+{
+  "name": "instagram-archive",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@hono/node-server": "^2.1.11",
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "0.28.2",
+    "hono": "^5.0.1",
+    "lucide-react": "^1.91.0",
+    "prettier": "^3.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "build": "vite build",
+    "migrate": "node scripts/load.mjs",
+    "import": "python importer/main.py",
+    "check": "tsc",
+    "lint": "biome lint src scripts tests",
+    "test": "python -m unittest discover importer && vitest run tests/api.test.ts",
+    "e2e": "vite build && playwright test --config tests/browser.config.ts",
+    "integration": "python tests/integration.py",
+    "verify": "node scripts/verify.mjs",
+    "test:access": "vite build && playwright test --config tests/access.config.ts",
+    "start": "node scripts/server.mjs",
+    "e2e:populated": "playwright test tests/browser.spec.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}
