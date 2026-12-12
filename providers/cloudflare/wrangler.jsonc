@@ -1,5 +1,7 @@
 {
   "name": "instagram-archive",
+  "workers_dev": true,
+  "preview_urls": false,
   "main": "../../src/worker.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],

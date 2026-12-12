@@ -1,14 +1,11 @@
 import api from "../../src/api";
 import type { Database } from "../../src/storage";
-import { authenticated } from "./access";
 import { packedReader } from "./reader";
 import { packedMedia, type Objects } from "./media";
 
 type Bindings = {
   DB: Database;
   MEDIA: Objects;
-  ACCESS_ISSUER?: string;
-  ACCESS_AUD?: string;
   ARCHIVE_SALT?: string;
 };
 export default {
@@ -20,11 +17,7 @@ export default {
       MEDIA: packedMedia(env.DB, env.MEDIA),
       reader: packedReader(env.DB),
       clientSalt: env.ARCHIVE_SALT,
-      authorize: (req) =>
-        authenticated(
-          env,
-          req.headers.get("Cf-Access-Jwt-Assertion") || undefined,
-        ),
+      authorize: (req) => new URL(req.url).protocol === "https:",
     });
   },
 };

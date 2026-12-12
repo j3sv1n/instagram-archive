@@ -1,23 +1,12 @@
-import { test, expect, vi } from "vitest";
-import { generateKeyPair, exportJWK, SignJWT } from "jose";
+import { test, expect } from "vitest";
+import { execFileSync } from "node:child_process";
 import { pbkdf2Sync } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { authenticated } from "./access";
+
 import worker from "./worker";
 
-test("reject forged Access token", async () => {
-  expect(
-    await authenticated(
-      {
-        ACCESS_ISSUER: "https://example.cloudflareaccess.com",
-        ACCESS_AUD: "archive",
-      },
-      "invalid",
-    ),
-  ).toBe(false);
-});
-test("Access and archive login are both required", async () => {
+test("hosted password only, no public setup", async () => {
   const sql = new DatabaseSync(":memory:");
   sql.exec(
     readFileSync("migrations/001.sql", "utf8") +
@@ -35,33 +24,28 @@ test("Access and archive login are both required", async () => {
     },
     batch: (items: { run: () => unknown }[]) => items.map((i) => i.run()),
   };
-  const { publicKey, privateKey } = await generateKeyPair("RS256");
-  const issuer = "https://example.cloudflareaccess.com";
-  const key = await exportJWK(publicKey);
-  vi.stubGlobal("fetch", async (url: string | URL) => {
-    expect(String(url)).toBe(issuer + "/cdn-cgi/access/certs");
-    return Response.json({ keys: [{ ...key, kid: "synthetic" }] });
-  });
+  const [config, seed] = JSON.parse(
+    execFileSync(
+      "python3",
+      [
+        "-c",
+        "import json,setup; print(json.dumps(setup.prepare('12345678-1234-1234-1234-123456789abc','a'*32,'synthetic-example-password')))",
+      ],
+      { cwd: "providers/cloudflare", encoding: "utf8" },
+    ),
+  );
+  const salt = config.match(/"ARCHIVE_SALT": "([0-9a-f]{64})"/)[1];
   const env = {
-    ACCESS_ISSUER: issuer,
-    ACCESS_AUD: "archive",
     DB: db,
     MEDIA: {},
-    ARCHIVE_SALT: "a".repeat(64),
+    ARCHIVE_SALT: salt,
   } as unknown as Parameters<typeof worker.fetch>[1];
-  const token = await new SignJWT({})
-    .setProtectedHeader({ alg: "RS256", kid: "synthetic" })
-    .setAudience("archive")
-    .setIssuer(issuer)
-    .setExpirationTime("5m")
-    .sign(privateKey);
   const origin = "https://archive.example";
-  const request = (path: string, access: string, cookie = "", body = "") =>
+  const request = (path: string, cookie = "", body = "") =>
     worker.fetch(
       new Request(origin + "/api/" + path, {
         method: body ? "POST" : "GET",
         headers: {
-          "Cf-Access-Jwt-Assertion": access,
           Origin: origin,
           Cookie: cookie,
           "Content-Type": "application/json",
@@ -72,31 +56,42 @@ test("Access and archive login are both required", async () => {
       env,
     );
   try {
-    expect((await request("auth/status", "")).status).toBe(401);
-    expect((await request("threads", token)).status).toBe(401);
-    const status = await request("auth/status", token);
-    expect(status.status).toBe(200);
+    expect((await request("auth/status")).status).toBe(503);
+    expect((await request("threads")).status).toBe(401);
+    expect((await request("auth/setup", "", "{}")).status).toBe(404);
     const password = pbkdf2Sync(
       "synthetic-example-password",
-      "a".repeat(64),
+      salt,
       600000,
       32,
       "sha256",
     ).toString("hex");
+    sql.exec(seed);
+    expect(await (await request("auth/status")).json()).toMatchObject({
+      setup: false,
+      username: "",
+    });
+    expect(
+      (
+        await request(
+          "auth/login",
+          "",
+          JSON.stringify({ password: "b".repeat(64) }),
+        )
+      ).status,
+    ).toBe(401);
     const response = await request(
-      "auth/setup",
-      token,
+      "auth/login",
       "",
       JSON.stringify({ password }),
     );
     expect(response.status).toBe(200);
     const cookie = response.headers.get("Set-Cookie")?.split(";")[0];
-    expect((await request("threads", token, cookie)).status).toBe(200);
-    expect((await request("threads", "", cookie)).status).toBe(401);
+    expect((await request("threads", cookie)).status).toBe(200);
+
     sql.exec("UPDATE sessions SET expires=1");
-    expect((await request("threads", token, cookie)).status).toBe(401);
+    expect((await request("threads", cookie)).status).toBe(401);
   } finally {
-    vi.unstubAllGlobals();
     sql.close();
   }
 });
