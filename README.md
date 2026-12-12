@@ -3,6 +3,7 @@
 Browse a private, read-only copy of your Instagram history from an official data export. The app runs on your computer and supports one account per installation. The default installation uses Node.js, a SQLite file and a private media directory. No cloud provider, subscription or active Instagram account is required.
 
 - Search conversations and jump to messages with their surrounding context.
+- Find followers and following accounts by any part of a username. Search ignores capitalization, dots, underscores, spaces and a leading `@`. The original handle stays visible in results.
 - Revisit posts, stories, saved links, historical connections and activity.
 - Play included videos and voice messages, and browse photos in fullscreen.
 - Merge newer exports while retaining older records.

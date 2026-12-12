@@ -45,7 +45,9 @@ try {
           key,
           cat,
           cat === "messages" ? hash("thread") : null,
-          "Example",
+          ["followers", "following"].includes(cat)
+            ? "sky.b_l.u.e_42"
+            : "Example",
           "the archive",
           1700000000000 + i,
           String(i),

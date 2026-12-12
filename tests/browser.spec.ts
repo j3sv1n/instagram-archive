@@ -70,6 +70,32 @@ test("archive API, ordering, range and search", async ({ context }) => {
     }
   }
 });
+test("contact search ignores handle separators", async ({ page }) => {
+  test.skip(!isolated, "Synthetic contacts only");
+  await page.goto(base + "/#contacts/followers");
+  const input = page.getByPlaceholder(/Search Followers/i);
+  await input.fill("no_such_contact");
+  await expect(page.getByText("Nothing found in this export.")).toBeVisible();
+  await input.fill("@SKY BLUE42");
+  await expect(page.locator(".row b")).toHaveText("sky.b_l.u.e_42");
+  await page.getByRole("button", { name: "Following", exact: true }).click();
+  const following = page.getByPlaceholder(/Search Following/i);
+  await following.fill("no_such_contact");
+  await expect(page.getByText("Nothing found in this export.")).toBeVisible();
+  await following.fill("yblu");
+  await expect(page.locator(".row b")).toHaveText("sky.b_l.u.e_42");
+  for (const q of ["skyblue42", "@Sky.B_l.u.e_42", "BLuE", "yblu"]) {
+    const response = await page.request.get(
+      base + "/api/records?q=" + encodeURIComponent(q),
+    );
+    expect(
+      (await response.json()).items
+        .map((r: { category: string }) => r.category)
+        .sort(),
+    ).toEqual(["followers", "following"]);
+  }
+});
+
 for (const width of [1360, 820, 390])
   test("layout " + width, async ({ page }) => {
     const errors: string[] = [];

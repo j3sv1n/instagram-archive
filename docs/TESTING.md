@@ -28,3 +28,5 @@ These checks open and close sessions against a populated local archive. Some che
 Python tests create synthetic HTML, JSON and ZIP fixtures in temporary directories. They include malformed markup, Unicode, broken links, split pages, duplicate-looking messages, renamed groups, timestamps, unsafe paths and an offline provider double. Vitest tests failed authentication and invalid API requests. Optional provider tests are documented with the respective adapter.
 
 The access test holds the initial status request open to check the splash screen. Layout tests verify the missing-key message and hidden sync action. The Worker test uses a fake provider and KV store to check photo retrieval with a synthetic token and zero external calls when the token is absent.
+
+The contact search tests use synthetic usernames to check partial matches, mixed case, optional punctuation and the leading @ sign in both connection lists and archive-wide search. The adapter test also checks that unrelated post authors do not gain substring matches.
