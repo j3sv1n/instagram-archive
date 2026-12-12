@@ -30,3 +30,5 @@ Python tests create synthetic HTML, JSON and ZIP fixtures in temporary directori
 The access test holds the initial status request open to check the splash screen. Layout tests verify the missing-key message and hidden sync action. The Worker test uses a fake provider and KV store to check photo retrieval with a synthetic token and zero external calls when the token is absent.
 
 The contact search tests use synthetic usernames to check partial matches, mixed case, optional punctuation and the leading @ sign in both connection lists and archive-wide search. The adapter test also checks that unrelated post authors do not gain substring matches.
+
+Dashboard tests cover protected endpoints, leap days, timestamp boundaries in packed records, shuffle exclusion, search navigation, mobile headings, shortcut filters and recent conversations. Check the dashboard on narrow screens and in both color themes.

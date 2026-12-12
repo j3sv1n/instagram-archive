@@ -10,6 +10,10 @@ The same Hono API and React frontend serve all targets. src/storage.ts defines t
 
 Only the local loopback entry accepts requests without an outer identity service. A first-run archive password protects private data. The local verifier uses salted scrypt and a timing-safe comparison. The browser receives a 12-hour HttpOnly, SameSite=Strict cookie with Secure on HTTPS. SQLite stores a digest of the random token. Password rotation invalidates older sessions. Changes require a matching origin. Private API and media responses use no-store. The service worker precaches an offline page and icon. Photo lookups require configuration and explicit confirmation.
 
+## Dashboard
+
+The authenticated dashboard and memory endpoints read the existing archive. The portable queries use the timeline and date indexes. The Cloudflare reader aggregates block counts and checks exact timestamps within candidate blocks. No new tables or snapshot rebuild are required. UTC anniversary matching skips invalid leap days. Search text passes to the archive search screen in memory and stays out of the URL.
+
 ## Shared branding
 
 [Wordmark.tsx](../src/Wordmark.tsx) renders both lines for the login heading and home links. Vite bundles the Latin 700 weight of Space Grotesk from Fontsource. The regular subtitle uses the local Helvetica or Arial family with a generic sans-serif fallback. The responsive rules in [style.css](../src/style.css) keep the left edges aligned and switch to the icon in compact navigation. Retain the [font license](../public/space-grotesk-license.txt) when redistributing the build.

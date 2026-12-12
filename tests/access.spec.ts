@@ -14,6 +14,8 @@ test("setup, lock, rotate, revoke, throttle, logout", async ({
   expect(status.setup).toBe(true);
   for (const endpoint of [
     "profile",
+    "dashboard",
+    "memory",
     "threads",
     "records",
     "media/" + "a".repeat(64),

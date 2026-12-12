@@ -1,3 +1,4 @@
+import type { Memory } from "./dashboard";
 import { relations } from "./contacts";
 import { Splash, Wordmark } from "./Wordmark";
 import {
@@ -12,6 +13,13 @@ import { hc } from "hono/client";
 import type { App, Entry, Thread } from "./api";
 import {
   House,
+  History,
+  Shuffle,
+  ArrowUpRight,
+  ArrowRight,
+  Users,
+  MessageCircle,
+  Activity,
   Search,
   Send,
   Archive,
@@ -471,6 +479,33 @@ function Viewer({
     </div>
   );
 }
+function ThreadLink({
+  t,
+  current,
+  compact = false,
+}: {
+  t: Thread;
+  current?: string;
+  compact?: boolean;
+}) {
+  return (
+    <a
+      href={"#messages/" + t.id}
+      className={"thread " + (current === t.id ? "active" : "")}
+    >
+      <Avatar
+        id={data.prefs["avatar-" + t.id] || t.portrait || ""}
+        currentPhoto={!!t.portrait && !data.prefs["avatar-" + t.id]}
+        size={compact ? 42 : 54}
+      />
+      <span>
+        <strong>{data.prefs["alias-" + t.id] || t.title}</strong>
+        <small>{t.preview}</small>
+      </span>
+      <time>{compact ? date(t.latest) : date(t.latest).slice(0, 6)}</time>
+    </a>
+  );
+}
 function Threads({
   current,
   q,
@@ -502,22 +537,7 @@ function Threads({
   return (
     <>
       {rows.map((t) => (
-        <a
-          key={t.id}
-          href={"#messages/" + t.id}
-          className={"thread " + (current === t.id ? "active" : "")}
-        >
-          <Avatar
-            id={data.prefs["avatar-" + t.id] || t.portrait || ""}
-            currentPhoto={!!t.portrait && !data.prefs["avatar-" + t.id]}
-            size={54}
-          />
-          <span>
-            <strong>{data.prefs["alias-" + t.id] || t.title}</strong>
-            <small>{t.preview}</small>
-          </span>
-          <time>{date(t.latest).slice(0, 6)}</time>
-        </a>
+        <ThreadLink key={t.id} t={t} current={current} />
       ))}
       {more && (
         <button
@@ -950,13 +970,366 @@ function StoryCalendar({
     </details>
   );
 }
-function Browse({ screen, initial }: { screen: string; initial: string }) {
-  const [q, search] = useState(""),
+const likes = ["liked_posts", "liked_comments", "story_likes"];
+const comments = ["post_comments", "reels_comments"];
+function activityTypes() {
+  return Object.keys(data.stats).filter(
+    (x) => !content.includes(x) && !relations.includes(x),
+  );
+}
+const memoryLabels: Record<string, string> = {
+  stories: "Story",
+  posts: "Post",
+  archived_posts: "Archived post",
+  reels: "Reel",
+};
+function MemoryCard() {
+  const [memory, set] = useState<{
+      item: Memory | null;
+      anniversary: boolean;
+    }>(),
+    [busy, loading] = useState(true),
+    [error, fail] = useState(false),
+    [single, exhausted] = useState(false),
+    [rows, show] = useState<Entry[]>([]),
+    [index, select] = useViewer();
+  const load = useCallback(async (skip = "", signal?: AbortSignal) => {
+    loading(true);
+    fail(false);
+    try {
+      const result = await (
+        await api.memory.$get({ query: { skip } }, { init: { signal } })
+      ).json();
+      if (!("item" in result)) throw Error();
+      if (skip && !result.item) exhausted(true);
+      else set(result);
+    } catch {
+      if (!signal?.aborted) fail(true);
+    } finally {
+      if (!signal?.aborted) loading(false);
+    }
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    load("", controller.signal);
+    return () => controller.abort();
+  }, [load]);
+  const item = memory?.item;
+  const kind = item && memoryLabels[item.category];
+  const years =
+    item && memory?.anniversary
+      ? new Date().getUTCFullYear() - new Date(item.ts).getUTCFullYear()
+      : 0;
+  const preview =
+    item && rows[0]?.id === item.id
+      ? media(rows[0]).find(
+          (file) => file.id && /^(image|video)\//.test(file.mime),
+        )
+      : undefined;
+  useEffect(() => {
+    if (!item || !kind) return;
+    let active = true;
+    records({ id: item.id })
+      .then((result) => {
+        if (active) show(result);
+      })
+      .catch(() => {
+        /* Opening the viewer retries the request. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [item, kind]);
+  async function open(item: Memory) {
+    if (item.thread) {
+      location.hash = "messages/" + item.thread + "/" + item.id;
+      return;
+    }
+    try {
+      const result =
+        rows[0]?.id === item.id ? rows : await records({ id: item.id });
+      if (!result.length) throw Error();
+      show(result);
+      select(0);
+    } catch {
+      fail(true);
+    }
+  }
+  if (memory && !item)
+    return (
+      <section className="memory-card">
+        <h2>From the archive</h2>
+        <p>Import dated stories, posts or interactions to see memories here.</p>
+      </section>
+    );
+  return (
+    <>
+      <section className="memory-card" aria-label="Memories" aria-busy={busy}>
+        <div className="dash-heading">
+          <h2>
+            <History size={18} />
+            {memory?.anniversary ? "On this day" : "From the archive"}
+          </h2>
+          {!single && (
+            <button
+              type="button"
+              disabled={busy}
+              title="Shuffle memories"
+              aria-label="Shuffle memories"
+              onClick={() => load(item?.id)}
+            >
+              <Shuffle size={18} />
+            </button>
+          )}
+        </div>
+        {item && (
+          <button
+            type="button"
+            className={preview ? "memory-link with-preview" : "memory-link"}
+            onClick={() => open(item)}
+          >
+            {preview &&
+              (preview.mime.startsWith("video/") ? (
+                <video
+                  key={preview.id}
+                  src={url(preview.id) + "#t=0.1"}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-label="Video preview"
+                />
+              ) : (
+                <img src={url(preview.id)} alt="" />
+              ))}
+            {kind ? (
+              <>
+                <strong className="memory-age">
+                  {years
+                    ? `${years} ${years === 1 ? "year" : "years"} ago`
+                    : date(item.ts)}
+                </strong>
+                {years > 0 && (
+                  <time dateTime={new Date(item.ts).toISOString()}>
+                    {date(item.ts)}
+                  </time>
+                )}
+                {item.body && <p className="memory-caption">{item.body}</p>}
+              </>
+            ) : (
+              <>
+                <time>
+                  {date(item.ts)} ·{" "}
+                  {item.thread
+                    ? data.prefs["alias-" + item.thread] ||
+                      item.title ||
+                      "Conversation"
+                    : label(item.category)}
+                </time>
+                <strong>
+                  {item.body ||
+                    (item.thread
+                      ? "Shared an attachment"
+                      : item.author || "Archived interaction")}
+                </strong>
+              </>
+            )}
+            <span>
+              {item.thread
+                ? "Open conversation"
+                : kind
+                  ? "View " + kind.toLowerCase()
+                  : "View interaction"}
+              <ArrowUpRight size={15} />
+            </span>
+          </button>
+        )}
+        {error && <p role="alert">Couldn’t load this memory. Try again.</p>}
+        {!item && busy && <p>Finding a memory…</p>}
+      </section>
+      {index >= 0 && <Viewer rows={rows} index={index} select={select} />}
+    </>
+  );
+}
+
+async function loadOverview(signal: AbortSignal) {
+  const response = await api.dashboard.$get({}, { init: { signal } });
+  if (!response.ok) throw Error();
+  return response.json();
+}
+function Dashboard({ onSearch }: { onSearch: (text: string) => void }) {
+  const [summary, set] = useState<Awaited<ReturnType<typeof loadOverview>>>(),
+    [failed, fail] = useState(false),
+    [text, change] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    loadOverview(controller.signal)
+      .then(set)
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true);
+      });
+    return () => controller.abort();
+  }, []);
+  const { user, prefs, stats } = data;
+  const latest = data.imports.length ? JSON.parse(data.imports[0].summary) : {};
+  const sum = (keys: string[]) => keys.reduce((n, k) => n + (stats[k] ?? 0), 0);
+  const shortcuts = [
+    ["Messages", "messages", Send, stats.messages ?? 0],
+    ["Connections", "contacts", Users, sum(relations)],
+    ["Saved", "saved", Bookmark, sum(["saved_posts", "saved_collections"])],
+    ["Likes", "activity/likes", Heart, sum(likes)],
+    ["Comments", "activity/comments", MessageCircle, sum(comments)],
+    ["Activity", "activity", Activity, sum(activityTypes())],
+  ] as const;
+  const best = summary?.busiest;
+  const span = summary?.span;
+  const days =
+    span?.first && span.last
+      ? Math.floor(span.last / 86400000) - Math.floor(span.first / 86400000) + 1
+      : 0;
+  return (
+    <main className="dashboard" aria-label="Archive dashboard">
+      <div className="dash-intro">
+        <a href="#profile" className="dash-person">
+          <Avatar id={prefs.photo || user?.photo} size={60} />
+          <div>
+            <h1>
+              {prefs.name || user?.name || user?.username || "Your archive"}
+            </h1>
+            {user?.username && <span className="muted">@{user.username}</span>}
+          </div>
+        </a>
+        <div className="dash-counts">
+          {["posts", "followers", "following"].map((key) => (
+            <a
+              key={key}
+              href={key === "posts" ? "#profile" : "#contacts/" + key}
+            >
+              <b>
+                {(key === "posts"
+                  ? (stats[key] ?? 0)
+                  : (latest[key] ?? stats[key] ?? 0)
+                ).toLocaleString()}
+              </b>
+              {key}
+            </a>
+          ))}
+        </div>
+      </div>
+      <search>
+        <form
+          className="dash-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSearch(text.trim());
+          }}
+        >
+          <Input
+            value={text}
+            onChange={change}
+            placeholder="Search your archive"
+          />
+          <button type="submit" aria-label="Search archive">
+            <ArrowRight size={19} />
+          </button>
+        </form>
+      </search>
+      <div className="dash-grid">
+        <MemoryCard />
+        <section className="shortcuts">
+          <h2>Your archive</h2>
+          <div>
+            {shortcuts.map(([name, path, Icon, n]) => (
+              <a key={path} href={"#" + path}>
+                <Icon size={19} />
+                <span>{name}</span>
+                <b>{n.toLocaleString()}</b>
+              </a>
+            ))}
+          </div>
+        </section>
+        {failed && (
+          <p role="alert">
+            Couldn’t load conversations and insights. Reload to try again.
+          </p>
+        )}
+        {summary && (
+          <>
+            <section className="dash-recent">
+              <div className="dash-heading">
+                <h2>Recent conversations</h2>
+                <a className="blue" href="#messages">
+                  See all
+                </a>
+              </div>
+              {summary.recent.map((t) => (
+                <ThreadLink key={t.id} t={t} compact />
+              ))}
+              {!summary.recent.length && (
+                <p className="muted">No conversations in this export.</p>
+              )}
+            </section>
+            <section className="insights">
+              <h2>Archive insights</h2>
+              <dl>
+                <div>
+                  <dt>Messages exchanged</dt>
+                  <dd>{(stats.messages ?? 0).toLocaleString()}</dd>
+                </div>
+                {best && (
+                  <div>
+                    <dt>Most active chat</dt>
+                    <dd>
+                      <a href={"#messages/" + best.id}>
+                        {prefs["alias-" + best.id] ||
+                          best.title ||
+                          "Conversation"}
+                      </a>
+                      <small>{best.total.toLocaleString()} messages</small>
+                    </dd>
+                  </div>
+                )}
+                {!!span?.first && (
+                  <div>
+                    <dt>Oldest record</dt>
+                    <dd>{date(span.first)}</dd>
+                  </div>
+                )}
+                {!!days && (
+                  <div>
+                    <dt>Time covered</dt>
+                    <dd>
+                      {days.toLocaleString()} {days === 1 ? "day" : "days"}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+function Browse({
+  screen,
+  initial,
+  term,
+}: {
+  screen: string;
+  initial: string;
+  term: string;
+}) {
+  const [q, search] = useState(screen === "search" ? term : ""),
     [day, choose] = useState(""),
     [index, select] = useViewer(),
     [batch, snapshot] = useState(""),
     [person, who] = useState("");
   const types = Object.keys(data.stats);
+  const groups: Record<string, string[]> = {
+    likes,
+    comments,
+    all_activity: activityTypes(),
+  };
   const lists: Record<string, string[]> = {
     profile: [
       "posts",
@@ -969,17 +1342,19 @@ function Browse({ screen, initial }: { screen: string; initial: string }) {
     stories: ["stories", "highlights"],
     contacts: relations,
     saved: ["saved_posts", "saved_collections", "bookmarks"],
-    activity: types.filter(
-      (x) => !content.includes(x) && !relations.includes(x),
-    ),
+    activity: ["all_activity", "likes", "comments", ...activityTypes()],
     search: ["all", ...types],
-    home: ["posts,reels"],
   };
-  const names = lists[screen] || lists.home;
+  const names = lists[screen] || lists.search;
   const [cat, change] = useState(initial || names[0] || "all");
   const query = useDelay(q);
   const page = usePage({
-    category: cat === "all" || cat === "bookmarks" ? "" : cat,
+    category:
+      cat === "all" || cat === "bookmarks"
+        ? ""
+        : screen === "activity" && Object.hasOwn(groups, cat)
+          ? groups[cat].join(",") || "no_activity"
+          : cat,
     q: query,
     person: useDelay(person),
     ...dateQuery(day),
@@ -987,93 +1362,72 @@ function Browse({ screen, initial }: { screen: string; initial: string }) {
     marks: cat === "bookmarks" ? "1" : "",
   });
   const grid = screen === "profile" || screen === "stories";
-  const home = screen === "home";
+
   const title: Record<string, string> = {
-    home: "Home",
     activity: "Your activity",
     contacts: "Connections",
     saved: "Saved",
     stories: "Stories archive",
     search: "Search",
   };
-  const u = data.user;
   return (
-    <main className={home ? "feed" : "browse"}>
+    <main className="browse">
       {screen === "profile" ? <Me /> : <h1>{title[screen]}</h1>}
-      {home && (
-        <>
-          <p className="muted">Your exported posts and reels · Newest first</p>
-          <a className="story" href="#stories">
-            <span>
-              <Avatar id={data.prefs.photo || u?.photo} size={64} />
-            </span>
-            Your stories
-          </a>
-        </>
-      )}
-      {screen === "contacts" && (
-        <p className="muted">
-          Search any part of a username. Dots and underscores are optional.
-          Usernames may have changed hands since export.
-        </p>
-      )}
-      {!home && (
-        <div className="filters">
-          {!grid && (
-            <Input
-              value={q}
-              onChange={search}
-              placeholder={
-                screen === "search"
-                  ? "Search the archive"
-                  : "Search " + label(cat)
-              }
-            />
-          )}
-          {screen === "search" && (
-            <input
-              placeholder="Author"
-              value={person}
-              onChange={(e) => who(e.target.value)}
-            />
-          )}
-          {screen !== "profile" && (
-            <input
-              type="date"
-              aria-label="Date"
-              value={day}
-              onChange={(e) => choose(e.target.value)}
-            />
-          )}
-          {screen === "contacts" && (
-            <select value={batch} onChange={(e) => snapshot(e.target.value)}>
-              <option value="">All imports</option>
-              {data.imports.map((x) => (
-                <option value={x.id} key={x.id}>
-                  {date(x.created)} {clock(x.created)}
-                </option>
-              ))}
-            </select>
-          )}
-          {names.length > 7 && (
-            <select
-              aria-label="Content type"
-              value={cat}
-              onChange={(e) => change(e.target.value)}
-            >
-              {names.map((x) => (
-                <option key={x} value={x}>
-                  {label(x)}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
+      <div className="filters">
+        {!grid && (
+          <Input
+            value={q}
+            onChange={search}
+            placeholder={
+              screen === "search"
+                ? "Search the archive"
+                : "Search " + label(cat)
+            }
+          />
+        )}
+        {screen === "search" && (
+          <input
+            placeholder="Author"
+            value={person}
+            onChange={(e) => who(e.target.value)}
+          />
+        )}
+        {screen !== "profile" && (
+          <input
+            type="date"
+            aria-label="Date"
+            value={day}
+            onChange={(e) => choose(e.target.value)}
+          />
+        )}
+        {screen === "contacts" && (
+          <select value={batch} onChange={(e) => snapshot(e.target.value)}>
+            <option value="">All imports</option>
+            {data.imports.map((x) => (
+              <option value={x.id} key={x.id}>
+                {date(x.created)} {clock(x.created)}
+              </option>
+            ))}
+          </select>
+        )}
+        {names.length > 7 && (
+          <select
+            aria-label="Content type"
+            value={cat}
+            onChange={(e) => change(e.target.value)}
+          >
+            {names.map((x) => (
+              <option key={x} value={x}>
+                {label(x)}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       {screen === "stories" && cat === "stories" && (
         <StoryCalendar day={day} choose={choose} />
       )}
-      {!home && names.length <= 7 && (
+      {names.length <= 7 && (
         <Tabs current={cat} change={change} names={names} />
       )}
       {screen === "search" && cat === "all" && query && (
@@ -1083,64 +1437,44 @@ function Browse({ screen, initial }: { screen: string; initial: string }) {
       {grid ? (
         <Grid rows={page.items} select={select} />
       ) : (
-        page.items.map((r, i) =>
-          home ? (
-            <article className="post" key={r.id}>
-              <header>
-                <Avatar id={data.prefs.photo || u?.photo} size={36} />
-                <b>{u?.username}</b>
-                <small>· {date(r.ts)}</small>
-              </header>
-              <Slide item={r} open={() => select(i)} />
-              <footer>
-                <Mark r={r} />
-                <b>{u?.username}</b> {r.body}
-                <Links item={r} />
-              </footer>
-            </article>
-          ) : (
-            <div className="row" key={r.id}>
-              {relations.includes(r.category) ? (
-                <Avatar
-                  id={data.prefs["avatar-" + r.id] || r.portrait || ""}
-                  currentPhoto={!!r.portrait && !data.prefs["avatar-" + r.id]}
-                />
-              ) : media(r)[0]?.id ? (
-                <button
-                  type="button"
-                  className="mini"
-                  onClick={() => select(i)}
-                >
-                  <AssetView file={media(r)[0]} thumb />
-                </button>
-              ) : r.category === "saved_posts" ? (
-                <span className="mini">
-                  <ImageOff />
-                </span>
-              ) : null}
-              <div className="grow min-w-0">
-                <small>
-                  {label(r.category)} · {r.raw || date(r.ts)}
-                </small>
-                <a
-                  className="block"
-                  href={
-                    r.thread ? "#messages/" + r.thread + "/" + r.id : undefined
-                  }
-                  onClick={() => !r.thread && select(i)}
-                >
-                  <b>{r.author}</b>
-                  <p className="line-clamp-3">{r.body}</p>
-                </a>
-                {r.category === "saved_posts" && !media(r).length && (
-                  <small>Media unavailable</small>
-                )}{" "}
-                <Links item={r} />
-              </div>
-              <Mark r={r} />
+        page.items.map((r, i) => (
+          <div className="row" key={r.id}>
+            {relations.includes(r.category) ? (
+              <Avatar
+                id={data.prefs["avatar-" + r.id] || r.portrait || ""}
+                currentPhoto={!!r.portrait && !data.prefs["avatar-" + r.id]}
+              />
+            ) : media(r)[0]?.id ? (
+              <button type="button" className="mini" onClick={() => select(i)}>
+                <AssetView file={media(r)[0]} thumb />
+              </button>
+            ) : r.category === "saved_posts" ? (
+              <span className="mini">
+                <ImageOff />
+              </span>
+            ) : null}
+            <div className="grow min-w-0">
+              <small>
+                {label(r.category)} · {r.raw || date(r.ts)}
+              </small>
+              <a
+                className="block"
+                href={
+                  r.thread ? "#messages/" + r.thread + "/" + r.id : undefined
+                }
+                onClick={() => !r.thread && select(i)}
+              >
+                <b>{r.author}</b>
+                <p className="line-clamp-3">{r.body}</p>
+              </a>
+              {r.category === "saved_posts" && !media(r).length && (
+                <small>Media unavailable</small>
+              )}{" "}
+              <Links item={r} />
             </div>
-          ),
-        )
+            <Mark r={r} />
+          </div>
+        ))
       )}
       {page.older}
       <Viewer rows={page.items} index={index} select={select} />
@@ -1198,6 +1532,7 @@ function Options() {
 function AppView() {
   const [state, set] = useState<Data>(),
     [route, go] = useState(location.hash),
+    [term, setTerm] = useState(""),
     [compact, collapse] = useState<boolean>(),
     [error, fail] = useState(false);
   useEffect(() => {
@@ -1205,6 +1540,7 @@ function AppView() {
       .then(set)
       .catch(() => fail(true));
     const change = () => {
+      if (location.hash !== "#search") setTerm("");
       go(location.hash);
       window.scrollTo(0, 0);
     };
@@ -1290,8 +1626,15 @@ function AppView() {
         <Inbox id={id} jump={jump} />
       ) : screen === "settings" ? (
         <Options />
+      ) : screen === "home" ? (
+        <Dashboard
+          onSearch={(text) => {
+            setTerm(text);
+            location.hash = "search";
+          }}
+        />
       ) : (
-        <Browse key={route} screen={screen} initial={id} />
+        <Browse key={route} screen={screen} initial={id} term={term} />
       )}
     </div>
   );

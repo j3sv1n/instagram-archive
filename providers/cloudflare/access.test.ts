@@ -186,3 +186,61 @@ test("hosted password only, no public setup", async () => {
     sql.close();
   }
 });
+
+import { packedDashboard } from "./dashboard";
+import type { Database } from "../../src/storage";
+test("dashboard expands packed rows only within the requested day", async () => {
+  const sql = new DatabaseSync(":memory:");
+  try {
+    sql.exec(
+      "CREATE TABLE pages(id INTEGER PRIMARY KEY,category TEXT,thread TEXT,lo INTEGER,hi INTEGER,n INTEGER,items TEXT); CREATE TABLE threads(id TEXT,title TEXT); INSERT INTO threads VALUES('one','Example')",
+    );
+    const day = Date.UTC(2020, 1, 29);
+    const queries = packedDashboard({
+      prepare: (q: string) => ({
+        bind: (...v: string[]) => ({
+          first: () => sql.prepare(q).get(...v) ?? null,
+        }),
+      }),
+    } as unknown as Database);
+    expect(await queries.memory([day], "")).toBeNull();
+    const items = [
+      ["next", day + 86400000, 1, "A", "next"],
+      ["hit", day, 2, "B", "example"],
+      ["unknown", 0, 3, "C", "unknown"],
+    ];
+    sql
+      .prepare("INSERT INTO pages VALUES(1,'messages','one',0,?,3,?)")
+      .run(day + 86400000, JSON.stringify(items));
+    expect(sql.prepare(queries.span).get()).toMatchObject({
+      first: day,
+      last: day + 86400000,
+    });
+    expect(sql.prepare(queries.busiest).get()).toMatchObject({ total: 3 });
+    expect(await queries.memory([day], "")).toMatchObject({
+      id: "hit",
+      title: "Example",
+    });
+    expect(await queries.memory([day], "hit")).toBeNull();
+    expect((await queries.memory([], "hit"))?.id).toBe("next");
+    const add = sql.prepare(
+      "INSERT INTO pages(category,lo,hi,n,items) VALUES(?,?,?,1,?)",
+    );
+    add.run("posts", day, day, JSON.stringify([["post", day]]));
+    add.run(
+      "stories",
+      day - 86400000,
+      day + 86400000,
+      JSON.stringify([
+        ["before", day - 86400000],
+        ["after", day + 86400000],
+      ]),
+    );
+    expect((await queries.memory([day], ""))?.id).toBe("post");
+    add.run("stories", day, day, JSON.stringify([["story", day]]));
+    expect((await queries.memory([day], ""))?.id).toBe("story");
+    expect((await queries.memory([day], "story"))?.id).toBe("post");
+  } finally {
+    sql.close();
+  }
+});

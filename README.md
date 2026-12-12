@@ -79,6 +79,12 @@ npm run import -- "data/newer-export.zip"
 
 Use a separate project folder for a different account.
 
+## Home dashboard
+
+Home shows your profile, archive search, six shortcuts, and up to five recent conversations. On this day checks this calendar date in previous years (UTC). Stories come first, followed by your posts, archived posts and reels, then messages, comments, likes and saved posts. Tap a preview to open the viewer. If nothing matches the date, the card shows a random dated memory. Shuffle also picks from the full archive. Open a message to read it in context. Your posts and stories remain available under Profile and Stories.
+
+The profile counts use the latest available import for followers and following. Connections counts historical records across lists, which can include the same account more than once. Activity includes likes and comments. Insights show total messages, the busiest chat, the oldest dated record and the inclusive span in calendar days. That span includes days without activity.
+
 ## Settings
 
 - **Security** lets you log out or change your password. Changing the password signs out other sessions. Sessions expire after 12 hours.

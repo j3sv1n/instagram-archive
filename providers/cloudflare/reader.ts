@@ -1,3 +1,4 @@
+import { packedDashboard } from "./dashboard";
 import {
   contactCategories,
   handleMatch,
@@ -9,6 +10,7 @@ import type { Entry } from "../../src/api";
 /** Pages have complete record IDs. The shorter directory key is only a lookup hint. */
 export function packedReader(db: Database) {
   return {
+    dashboard: packedDashboard(db),
     counts: "SELECT category,sum(n) n FROM pages GROUP BY category",
     stories: "days" as const,
     async records(filters: Record<string, string>): Promise<Entry[]> {

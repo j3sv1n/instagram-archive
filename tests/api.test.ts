@@ -195,3 +195,38 @@ test("new sync skips attempted handles and refresh preserves the previous pictur
     db.close();
   }
 });
+
+import { anniversaries, localDashboard } from "../src/dashboard";
+import type { Database } from "../src/storage";
+test("memories use exact UTC anniversaries and exclude the last shuffle", async () => {
+  const sql = new DatabaseSync(":memory:");
+  try {
+    sql.exec(readFileSync("migrations/001.sql", "utf8"));
+    const days = anniversaries(new Date("2024-02-29T23:59:00Z"));
+    expect(days).toEqual([2012, 2016, 2020].map((y) => Date.UTC(y, 1, 29)));
+    const table = sql.prepare(
+      "INSERT INTO records(id,category,ts) VALUES(?,?,?)",
+    );
+    table.run("hit", "liked_posts", Date.UTC(2020, 1, 29, 23, 59));
+    table.run("miss", "post_comments", Date.UTC(2020, 2, 1));
+    table.run("hidden", "tagged_posts", Date.UTC(2020, 1, 29));
+    const queries = localDashboard({
+      prepare: (s: string) => {
+        const first = (...v: string[]) => sql.prepare(s).get(...v) ?? null;
+        return {
+          first,
+          bind: (...args: string[]) => ({ first: () => first(...args) }),
+        };
+      },
+    } as unknown as Database);
+    expect((await queries.memory(days, ""))?.id).toBe("hit");
+    expect(await queries.memory(days, "hit")).toBeNull();
+    expect((await queries.memory([], "hit"))?.id).toBe("miss");
+    table.run("post", "posts", Date.UTC(2020, 1, 29));
+    table.run("story", "stories", Date.UTC(2016, 1, 29));
+    expect((await queries.memory(days, ""))?.id).toBe("story");
+    expect((await queries.memory(days, "story"))?.id).toBe("post");
+  } finally {
+    sql.close();
+  }
+});

@@ -28,6 +28,8 @@ try {
     .prepare("INSERT INTO threads VALUES(?,'Example','direct',1,'Hi')")
     .bind(hash("thread"))
     .run();
+  const today = new Date();
+  const anniversary = Date.UTC(2020, today.getUTCMonth(), today.getUTCDate());
   for (const cat of [
     "messages",
     "stories",
@@ -49,7 +51,9 @@ try {
             ? "sky.b_l.u.e_42"
             : "Example",
           "the archive",
-          1700000000000 + i,
+          ["stories", "posts", "liked_posts"].includes(cat)
+            ? anniversary
+            : 1700000000000 + i,
           String(i),
           i,
           i % 2,
