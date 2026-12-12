@@ -1,3 +1,4 @@
+import { relations } from "./contacts";
 import { Splash, Wordmark } from "./Wordmark";
 import {
   useCallback,
@@ -71,15 +72,6 @@ const nav = [
   ["profile", UserRound],
   ["settings", Settings],
 ] as const;
-const relations = [
-  "followers",
-  "following",
-  "close_friends",
-  "blocked_accounts",
-  "restricted_accounts",
-  "pending_follow_requests",
-  "recently_unfollowed_profiles",
-];
 const content = [
   "posts",
   "reels",
@@ -1021,7 +1013,8 @@ function Browse({ screen, initial }: { screen: string; initial: string }) {
       )}
       {screen === "contacts" && (
         <p className="muted">
-          Historical lists from your backups. Usernames may have changed hands.
+          Search any part of a username. Dots and underscores are optional.
+          Usernames may have changed hands since export.
         </p>
       )}
       {!home && (

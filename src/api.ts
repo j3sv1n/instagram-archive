@@ -1,3 +1,4 @@
+import { contactCategories, handleMatch, handleNeedle } from "./contacts";
 import { auth, validSession } from "./auth";
 import { portraits, type PhotoEnv } from "./portraits";
 import { Hono } from "hono";
@@ -264,12 +265,19 @@ export function createApp(local = false) {
       }
       if (q.trim()) {
         const terms = q.match(/[\p{L}\p{M}\p{N}]+/gu);
-        if (terms)
+        if (terms) {
+          const needle = handleNeedle(q, category, thread);
+          const match = terms.map((t) => '"' + t + '"*').join(" AND ");
+          // Keep both sides indexed even when searching the whole archive.
+          const contacts = needle
+            ? ` UNION ALL SELECT rowid FROM records WHERE category IN (${contactCategories}) AND ${handleMatch("author")}`
+            : "";
           add(
-            "r.rowid IN (SELECT rowid FROM search WHERE search MATCH ?)",
-            terms.map((t) => '"' + t + '"*').join(" AND "),
+            `r.rowid IN (SELECT rowid FROM search WHERE search MATCH ?${contacts})`,
+            match,
+            ...(needle ? [needle] : []),
           );
-        else add("instr(body,?)>0", q);
+        } else add("instr(body,?)>0", q);
       }
       if (before || after)
         add(
@@ -279,7 +287,7 @@ export function createApp(local = false) {
           after || before,
         );
       const order = after ? "ASC" : "DESC";
-      const sql = `SELECT r.*,CASE WHEN r.category IN ('followers','following','close_friends','blocked_accounts','restricted_accounts','pending_follow_requests','recently_unfollowed_profiles') THEN (SELECT asset FROM portraits WHERE handle=lower(r.author)) END portrait,
+      const sql = `SELECT r.*,CASE WHEN r.category IN (${contactCategories}) THEN (SELECT asset FROM portraits WHERE handle=lower(r.author)) END portrait,
  (SELECT json_group_array(json_object('id',asset,'mime',mime)) FROM attachments a LEFT JOIN assets s ON a.asset=s.id WHERE a.record=r.id ORDER BY position) media,
  (SELECT json_group_array(label) FROM reactions WHERE record=r.id ORDER BY position) reactions
  FROM records r WHERE ${where.join(" AND ") || "1"} ORDER BY ts ${order},seq ${order},r.id ${order} LIMIT 40`;

@@ -20,6 +20,10 @@ The primary keys for timeline items hash category, thread, sender, raw timestamp
 
 The records indices support ordered thread, category and global timelines. Search tokenizes ordinary words into quoted prefix terms. Symbols alone use a bounded result set with substring matching. A batch is one statement with up to 500 rows or about 400,000 serialized characters. Asset transfer precedes insertion. History accumulates. Newer summaries can replace older previews, aliases accumulate, new attachment data can fill missing slots and reactions can update by position. Full-text triggers affect SQLite change counters, so the loader compares primary table sizes for inserted records.
 
+## Contact search
+
+Connections and archive-wide search also compare a normalized query against each contact username. The local reader uses the existing category index to narrow this check to relationship records. The hosted reader includes contact blocks even when punctuation splits the username into separate full-text tokens. Both readers check substrings before pagination and preserve the original record IDs and spelling. This requires no migration or snapshot rebuild. Matching does not infer display names or link accounts.
+
 ## Hosted snapshots
 
 The [Cloudflare adapter](../providers/cloudflare/README.md) packages timeline records and media separately from the portable database. It excludes local credentials and sessions. The hosted owner is initialized once with a separate verifier. UI assets, including fonts, ship with the frontend and use no database rows or archive media keys.

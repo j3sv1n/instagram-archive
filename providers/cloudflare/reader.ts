@@ -1,3 +1,8 @@
+import {
+  contactCategories,
+  handleMatch,
+  handleNeedle,
+} from "../../src/contacts";
 import type { Database } from "../../src/storage";
 import type { Entry } from "../../src/api";
 
@@ -102,13 +107,23 @@ export function packedReader(db: Database) {
         const terms = q.toLowerCase().match(/[\p{L}\p{N}]+/gu);
         if (terms) {
           const words = [...new Set(terms)];
+          const needle = handleNeedle(q, category, thread);
+          // A dotted handle may have no matching FTS token. Include contact
+          // blocks as candidates, then check the actual author on each row.
+          const contacts = needle
+            ? ` OR p.category IN (${contactCategories})`
+            : "";
           scope(
-            "p.id IN (SELECT rowid FROM terms WHERE terms MATCH ?)",
+            `(p.id IN (SELECT rowid FROM terms WHERE terms MATCH ?)${contacts})`,
             words.map((x) => '"' + x + '"*').join(" AND "),
           );
+          const handle = needle
+            ? ` OR (p.category IN (${contactCategories}) AND ${handleMatch("json_extract(j.value,'$[3]')")})`
+            : "";
           test(
-            "NOT EXISTS (SELECT 1 FROM json_each(?) w WHERE instr(json_extract(j.value,'$[9]'),' '||w.value)=0)",
+            `(NOT EXISTS (SELECT 1 FROM json_each(?) w WHERE instr(json_extract(j.value,'$[9]'),' '||w.value)=0)${handle})`,
             JSON.stringify(words),
+            ...(needle ? [needle] : []),
           );
         } else test("instr(json_extract(j.value,'$[4]'),?)>0", q);
       }
@@ -141,7 +156,7 @@ export function packedReader(db: Database) {
  FROM (${candidates}) p CROSS JOIN json_each(p.items) j WHERE ${row.join(" AND ") || "1"}
  ORDER BY ts ${direction},seq ${direction},id ${direction} LIMIT 40)
  SELECT id,category,thread,ts,seq,json_extract(v,'$[3]') author,json_extract(v,'$[4]') body,json_extract(v,'$[5]') raw,json_extract(v,'$[6]') mine,json_extract(v,'$[7]') links,json_extract(v,'$[8]') media,json_extract(v,'$[11]') reactions,
- CASE WHEN category IN ('followers','following','close_friends','blocked_accounts','restricted_accounts','pending_follow_requests','recently_unfollowed_profiles') THEN (SELECT asset FROM portraits WHERE handle=lower(json_extract(v,'$[3]'))) END portrait
+ CASE WHEN category IN (${contactCategories}) THEN (SELECT asset FROM portraits WHERE handle=lower(json_extract(v,'$[3]'))) END portrait
  FROM hits ORDER BY ts ${direction},seq ${direction},id ${direction}`;
       return (
         await db

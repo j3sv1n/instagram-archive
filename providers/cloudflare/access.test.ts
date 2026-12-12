@@ -142,6 +142,43 @@ test("hosted password only, no public setup", async () => {
       image,
     );
     expect(await status()).toMatchObject({ cached: 1 });
+    sql.exec(
+      "CREATE TABLE pages(id INTEGER PRIMARY KEY,category TEXT,thread TEXT,lo INTEGER,hi INTEGER,items TEXT); CREATE VIRTUAL TABLE terms USING fts5(words,content='',detail=none)",
+    );
+    for (const category of ["followers", "following", "posts"]) {
+      const rows = ["sky.b_l.u.e_42", "other"].map((author, i) => [
+        category + i,
+        1,
+        i,
+        author,
+        "",
+        "",
+        0,
+        "[]",
+        "[]",
+        i ? " other" : " sky b l u e 42",
+        0,
+        "[]",
+      ]);
+      sql
+        .prepare("INSERT INTO pages(category,lo,hi,items) VALUES(?,1,1,?)")
+        .run(category, JSON.stringify(rows));
+      sql.exec("INSERT INTO terms(words) VALUES('sky b l u e 42 other')");
+    }
+    for (const [filter, count] of [
+      ["q=skyblue42", 2],
+      ["q=YbLu&category=following", 1],
+      ["q=%40Sky%20Blue42&category=followers", 1],
+      ["q=sky.b_l.u.e_42&category=followers", 1],
+      ["q=skyblue&category=posts", 0],
+      ["q=other", 3],
+    ] as const) {
+      const result = await request("records?" + filter, cookie);
+      expect(result.status).toBe(200);
+      expect(
+        ((await result.json()) as { items: unknown[] }).items,
+      ).toHaveLength(count);
+    }
     sql.exec("UPDATE sessions SET expires=1");
     expect((await request("threads", cookie)).status).toBe(401);
   } finally {
