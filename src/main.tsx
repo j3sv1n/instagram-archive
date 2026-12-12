@@ -977,6 +977,12 @@ function activityTypes() {
     (x) => !content.includes(x) && !relations.includes(x),
   );
 }
+const memoryLabels: Record<string, string> = {
+  stories: "Story",
+  posts: "Post",
+  archived_posts: "Archived post",
+  reels: "Reel",
+};
 function MemoryCard() {
   const [memory, set] = useState<{
       item: Memory | null;
@@ -1009,13 +1015,39 @@ function MemoryCard() {
     return () => controller.abort();
   }, [load]);
   const item = memory?.item;
+  const kind = item && memoryLabels[item.category];
+  const years =
+    item && memory?.anniversary
+      ? new Date().getUTCFullYear() - new Date(item.ts).getUTCFullYear()
+      : 0;
+  const preview =
+    item && rows[0]?.id === item.id
+      ? media(rows[0]).find(
+          (file) => file.id && /^(image|video)\//.test(file.mime),
+        )
+      : undefined;
+  useEffect(() => {
+    if (!item || !kind) return;
+    let active = true;
+    records({ id: item.id })
+      .then((result) => {
+        if (active) show(result);
+      })
+      .catch(() => {
+        /* Opening the viewer retries the request. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [item, kind]);
   async function open(item: Memory) {
     if (item.thread) {
       location.hash = "messages/" + item.thread + "/" + item.id;
       return;
     }
     try {
-      const result = await records({ id: item.id });
+      const result =
+        rows[0]?.id === item.id ? rows : await records({ id: item.id });
       if (!result.length) throw Error();
       show(result);
       select(0);
@@ -1027,10 +1059,7 @@ function MemoryCard() {
     return (
       <section className="memory-card">
         <h2>From the archive</h2>
-        <p>
-          Memories appear here when you import conversations or interactions
-          with dates.
-        </p>
+        <p>Import dated stories, posts or interactions to see memories here.</p>
       </section>
     );
   return (
@@ -1056,26 +1085,61 @@ function MemoryCard() {
         {item && (
           <button
             type="button"
-            className="memory-link"
+            className={preview ? "memory-link with-preview" : "memory-link"}
             onClick={() => open(item)}
           >
-            <time>
-              {date(item.ts)} ·{" "}
-              {item.thread
-                ? data.prefs["alias-" + item.thread] ||
-                  item.title ||
-                  "Conversation"
-                : label(item.category)}
-            </time>
-            <strong>
-              {item.body ||
-                (item.thread
-                  ? "Shared an attachment"
-                  : item.author || "Archived interaction")}
-            </strong>
+            {preview &&
+              (preview.mime.startsWith("video/") ? (
+                <video
+                  key={preview.id}
+                  src={url(preview.id) + "#t=0.1"}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-label="Video preview"
+                />
+              ) : (
+                <img src={url(preview.id)} alt="" />
+              ))}
+            {kind ? (
+              <>
+                <strong className="memory-age">
+                  {years
+                    ? `${years} ${years === 1 ? "year" : "years"} ago`
+                    : date(item.ts)}
+                </strong>
+                {years > 0 && (
+                  <time dateTime={new Date(item.ts).toISOString()}>
+                    {date(item.ts)}
+                  </time>
+                )}
+                {item.body && <p className="memory-caption">{item.body}</p>}
+              </>
+            ) : (
+              <>
+                <time>
+                  {date(item.ts)} ·{" "}
+                  {item.thread
+                    ? data.prefs["alias-" + item.thread] ||
+                      item.title ||
+                      "Conversation"
+                    : label(item.category)}
+                </time>
+                <strong>
+                  {item.body ||
+                    (item.thread
+                      ? "Shared an attachment"
+                      : item.author || "Archived interaction")}
+                </strong>
+              </>
+            )}
             <span>
-              {item.thread ? "Open conversation" : "View interaction"}
-              <ArrowUpRight size={16} />
+              {item.thread
+                ? "Open conversation"
+                : kind
+                  ? "View " + kind.toLowerCase()
+                  : "View interaction"}
+              <ArrowUpRight size={15} />
             </span>
           </button>
         )}

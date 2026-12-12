@@ -209,7 +209,7 @@ test("memories use exact UTC anniversaries and exclude the last shuffle", async 
     );
     table.run("hit", "liked_posts", Date.UTC(2020, 1, 29, 23, 59));
     table.run("miss", "post_comments", Date.UTC(2020, 2, 1));
-    table.run("hidden", "posts", Date.UTC(2020, 1, 29));
+    table.run("hidden", "tagged_posts", Date.UTC(2020, 1, 29));
     const queries = localDashboard({
       prepare: (s: string) => {
         const first = (...v: string[]) => sql.prepare(s).get(...v) ?? null;
@@ -222,6 +222,10 @@ test("memories use exact UTC anniversaries and exclude the last shuffle", async 
     expect((await queries.memory(days, ""))?.id).toBe("hit");
     expect(await queries.memory(days, "hit")).toBeNull();
     expect((await queries.memory([], "hit"))?.id).toBe("miss");
+    table.run("post", "posts", Date.UTC(2020, 1, 29));
+    table.run("story", "stories", Date.UTC(2016, 1, 29));
+    expect((await queries.memory(days, ""))?.id).toBe("story");
+    expect((await queries.memory(days, "story"))?.id).toBe("post");
   } finally {
     sql.close();
   }

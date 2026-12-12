@@ -223,6 +223,23 @@ test("dashboard expands packed rows only within the requested day", async () => 
     });
     expect(await queries.memory([day], "hit")).toBeNull();
     expect((await queries.memory([], "hit"))?.id).toBe("next");
+    const add = sql.prepare(
+      "INSERT INTO pages(category,lo,hi,n,items) VALUES(?,?,?,1,?)",
+    );
+    add.run("posts", day, day, JSON.stringify([["post", day]]));
+    add.run(
+      "stories",
+      day - 86400000,
+      day + 86400000,
+      JSON.stringify([
+        ["before", day - 86400000],
+        ["after", day + 86400000],
+      ]),
+    );
+    expect((await queries.memory([day], ""))?.id).toBe("post");
+    add.run("stories", day, day, JSON.stringify([["story", day]]));
+    expect((await queries.memory([day], ""))?.id).toBe("story");
+    expect((await queries.memory([day], "story"))?.id).toBe("post");
   } finally {
     sql.close();
   }

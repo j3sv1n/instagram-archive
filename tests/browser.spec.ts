@@ -172,7 +172,14 @@ test("dashboard memories, shortcuts and search", async ({ page }) => {
   await expect(page.locator(".shortcuts a")).toHaveCount(6);
   await expect(page.locator(".insights")).toContainText("100 messages");
   await expect(page.locator(".memory-link")).toBeVisible();
+  await expect(page.locator(".memory-card h2")).toHaveText("On this day");
+  await expect(page.locator(".memory-link img")).toBeVisible();
+  await page.locator(".memory-link").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const first = await (await page.request.get(base + "/api/memory")).json();
+  expect(first.item.category).toBe("stories");
   const second = await (
     await page.request.get(base + "/api/memory?skip=" + first.item.id)
   ).json();

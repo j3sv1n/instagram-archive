@@ -1038,25 +1038,38 @@ aside .tabs {
   margin-bottom: 12px;
 }
 .memory-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
   background:
     radial-gradient(
       circle at 103% 114%,
       transparent 0 23%,
-      #ffffff26 23.2% 23.4%,
+      #ffffff30 23.2% 23.4%,
       transparent 23.6% 30%,
-      #ffffff21 30.2% 30.4%,
+      #ffffff28 30.2% 30.4%,
       transparent 30.6% 37%,
-      #ffffff1a 37.2% 37.4%,
+      #ffffff24 37.2% 37.4%,
       transparent 37.6%
     ),
-    radial-gradient(ellipse at 110% 120%, #ff9649, transparent 54%),
-    linear-gradient(132deg, #332264 4%, #6a267b 56%, #b22a64);
+    radial-gradient(
+      ellipse at 100% 120%,
+      #ffb044 0%,
+      #ff6652 22%,
+      transparent 53%
+    ),
+    radial-gradient(ellipse at 85% 15%, #c52d86 0%, transparent 68%),
+    linear-gradient(125deg, #312067, #792578 65%, #c6376f);
   color: white;
   border-radius: 22px;
-  padding: 20px 24px;
+  padding: 22px 24px;
   display: flex;
   flex-direction: column;
-  min-height: 226px;
+  min-height: 250px;
+}
+.memory-card .dash-heading {
+  margin-bottom: 18px;
 }
 .memory-card h2 {
   font-size: 15px;
@@ -1066,7 +1079,10 @@ aside .tabs {
 }
 .memory-card .dash-heading button {
   color: white;
-  background: #ffffff24;
+  z-index: 1;
+  background: #21142e87;
+  border: 1px solid #ffffff40;
+  backdrop-filter: blur(12px);
 }
 .memory-card .dash-heading button:disabled {
   opacity: 0.55;
@@ -1082,6 +1098,60 @@ aside .tabs {
   width: 100%;
   overflow-wrap: anywhere;
 }
+.memory-link.with-preview {
+  padding-right: 44%;
+}
+.with-preview::before,
+.with-preview > img,
+.with-preview > video {
+  position: absolute;
+  right: 9%;
+  top: 11%;
+  width: 32%;
+  height: 78%;
+  border-radius: 15px;
+  border: 1px solid #ffffff70;
+  box-shadow: 0 9px 26px #300e3740;
+  pointer-events: auto;
+}
+.with-preview::before {
+  content: "";
+  transform: rotate(-7deg) translateX(-5%);
+  background: linear-gradient(135deg, #ffffff55, #ffffff1a);
+}
+.with-preview > img,
+.with-preview > video {
+  transform: rotate(5deg);
+  object-fit: contain;
+  background: #140f19;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .with-preview > :is(img, video) {
+    transition: transform 0.22s ease;
+  }
+  .with-preview:hover > :is(img, video) {
+    transform: rotate(2deg) scale(1.025);
+  }
+}
+.memory-link:hover {
+  opacity: 1;
+}
+.memory-link strong.memory-age {
+  font-size: clamp(22px, 7.5cqw, 36px);
+  display: block;
+  overflow: visible;
+  line-height: 1.25;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+}
+.memory-caption {
+  font-size: 13px;
+  color: #ffffffe0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .memory-link time {
   color: #ffffffdf;
   font-size: 13px;
@@ -1090,7 +1160,7 @@ aside .tabs {
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.memory-link strong {
+.memory-link strong:not(.memory-age) {
   font-size: clamp(20px, 2vw, 24px);
   line-height: 1.28;
   letter-spacing: -0.5px;
@@ -1103,10 +1173,36 @@ aside .tabs {
 }
 .memory-link span {
   margin-top: auto;
-  padding-top: 14px;
+  background: white;
+  color: #20172b;
+  border-radius: 999px;
+  padding: 9px 15px;
   font-size: 13px;
-  gap: 5px;
+  gap: 6px;
   font-weight: 600;
+}
+.memory-link span:hover {
+  background: #f5eef8;
+}
+@container (max-width:340px) {
+  .memory-link span {
+    padding: 8px 11px;
+    font-size: 12px;
+  }
+  .memory-card h2 {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .memory-link.with-preview {
+    padding-right: 42%;
+  }
+  .with-preview::before,
+  .with-preview > img,
+  .with-preview > video {
+    right: 7%;
+    top: 15%;
+    height: 70%;
+  }
 }
 .shortcuts,
 .insights {
@@ -1133,18 +1229,8 @@ aside .tabs {
 }
 .shortcuts svg {
   grid-row: span 2;
-  color: var(--blue);
-}
-.shortcuts a:nth-child(2) svg,
-.shortcuts a:nth-child(5) svg {
-  color: light-dark(#7838b4, #cb9cff);
-}
-.shortcuts a:nth-child(3) svg,
-.shortcuts a:nth-child(6) svg {
-  color: light-dark(#a84b0a, #ffb77d);
-}
-.shortcuts a:nth-child(4) svg {
-  color: light-dark(#c71e59, #ff79ab);
+  color: light-dark(#101010, #fff);
+  stroke-width: 1.85;
 }
 .shortcuts span {
   font-size: 13px;
@@ -1213,9 +1299,9 @@ aside .tabs {
   }
   .memory-card {
     padding: 16px 19px;
-    min-height: 202px;
+    min-height: 224px;
   }
-  .memory-link strong {
+  .memory-link strong:not(.memory-age) {
     font-size: 20px;
   }
 }

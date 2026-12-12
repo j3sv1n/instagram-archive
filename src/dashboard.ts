@@ -18,7 +18,9 @@ export type DashboardQueries = {
   memory: (days: number[], skip: string) => Promise<Memory | null>;
 };
 export const memoryCategories =
-  "'messages','post_comments','reels_comments','liked_posts','liked_comments','story_likes','saved_posts'";
+  "'stories','posts','archived_posts','reels','messages','post_comments','reels_comments','liked_posts','liked_comments','story_likes','saved_posts'";
+export const anniversaryOrder = `CASE WHEN category='stories' THEN 0
+  WHEN category IN ('posts','archived_posts','reels') THEN 1 ELSE 2 END`;
 export const dayMs = 86400000;
 
 // UTC, like the archive calendar. Skip years without a February 29.
@@ -47,7 +49,7 @@ export function localDashboard(db: Database): DashboardQueries {
             `SELECT ${fields} FROM json_each(?) d
           CROSS JOIN records r INDEXED BY recent
           WHERE r.ts>=d.value AND r.ts<d.value+${dayMs} AND ${eligible}
-          ORDER BY random() LIMIT 1`,
+          ORDER BY ${anniversaryOrder},random() LIMIT 1`,
           )
           .bind(JSON.stringify(days), skip)
           .first<Memory>();

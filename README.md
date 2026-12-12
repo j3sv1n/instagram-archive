@@ -81,7 +81,7 @@ Use a separate project folder for a different account.
 
 ## Home dashboard
 
-Home shows your profile, archive search, six shortcuts, and up to five recent conversations. The memory card looks for a message, comment, like or saved post from this calendar date in a previous year (UTC). If none matches, it shows a random dated interaction. Shuffle picks another memory. Open a message to read it in context. Your posts and stories remain available under Profile and Stories.
+Home shows your profile, archive search, six shortcuts, and up to five recent conversations. On this day checks this calendar date in previous years (UTC). Stories come first, followed by your posts, archived posts and reels, then messages, comments, likes and saved posts. Tap a preview to open the viewer. If nothing matches the date, the card shows a random dated memory. Shuffle also picks from the full archive. Open a message to read it in context. Your posts and stories remain available under Profile and Stories.
 
 The profile counts use the latest available import for followers and following. Connections counts historical records across lists, which can include the same account more than once. Activity includes likes and comments. Insights show total messages, the busiest chat, the oldest dated record and the inclusive span in calendar days. That span includes days without activity.
 

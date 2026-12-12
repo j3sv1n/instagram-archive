@@ -1,6 +1,7 @@
 import type { Database } from "../../src/storage";
 import {
   dayMs,
+  anniversaryOrder,
   memoryCategories,
   type DashboardQueries,
   type Memory,
@@ -25,7 +26,8 @@ export function packedDashboard(db: Database): DashboardQueries {
       return db
         .prepare(
           `WITH candidates AS MATERIALIZED (
-        ${candidates} WHERE p.category IN (${memoryCategories}) AND p.hi>0 ORDER BY random()
+        ${candidates} WHERE p.category IN (${memoryCategories}) AND p.hi>0
+        ORDER BY ${days.length ? anniversaryOrder + "," : ""} random() LIMIT -1
       ), chosen AS MATERIALIZED (
         SELECT c.id,c.day FROM candidates c CROSS JOIN pages p
         WHERE p.id=c.id AND EXISTS (SELECT 1 FROM json_each(p.items) j WHERE ${matches})
