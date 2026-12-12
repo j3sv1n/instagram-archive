@@ -10,6 +10,10 @@ The same Hono API and React frontend serve all targets. src/storage.ts defines t
 
 Only the local loopback entry accepts requests without an outer identity service. A first-run archive password protects private data. The local verifier uses salted scrypt and a timing-safe comparison. The browser receives a 12-hour HttpOnly, SameSite=Strict cookie with Secure on HTTPS. SQLite stores a digest of the random token. Password rotation invalidates older sessions. Changes require a matching origin. Private API and media responses use no-store. The service worker precaches an offline page and icon. Photo lookups require configuration and explicit confirmation.
 
+## Shared branding
+
+[Wordmark.tsx](../src/Wordmark.tsx) renders both lines for the login heading and home links. Vite bundles the Latin 700 weight of Space Grotesk from Fontsource. The regular subtitle uses the local Helvetica or Arial family with a generic sans-serif fallback. The responsive rules in [style.css](../src/style.css) keep the left edges aligned and switch to the icon in compact navigation. Retain the [font license](../public/space-grotesk-license.txt) when redistributing the build.
+
 ## Alternate hosts
 
 Each provider owns its tooling, configuration and any supplemental access checks. The Cloudflare adapter in providers/cloudflare packages a read-only snapshot with a small mutable account store. Its platform restrictions and validation are documented there. No cloud account, provider-specific types or emulator are part of the standard installation.

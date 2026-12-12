@@ -19,3 +19,7 @@ The authoritative SQL is in migrations/001.sql and migrations/002.sql. Their ide
 The primary keys for timeline items hash category, thread, sender, raw timestamp, body, links, media identity and repeated occurrence. Thread keys prefer the numeric folder suffix and fall back to the folder path. An extensionless attachment keeps the initial missing-slot identity for compatibility. Relationship records are historical observations. A username or participant display label alone cannot safely identify a person across threads. There is no global identity join. Participant labels can collide.
 
 The records indices support ordered thread, category and global timelines. Search tokenizes ordinary words into quoted prefix terms. Symbols alone use a bounded result set with substring matching. A batch is one statement with up to 500 rows or about 400,000 serialized characters. Asset transfer precedes insertion. History accumulates. Newer summaries can replace older previews, aliases accumulate, new attachment data can fill missing slots and reactions can update by position. Full-text triggers affect SQLite change counters, so the loader compares primary table sizes for inserted records.
+
+## Hosted snapshots
+
+The [Cloudflare adapter](../providers/cloudflare/README.md) packages timeline records and media separately from the portable database. It excludes local credentials and sessions. The hosted owner is initialized once with a separate verifier. UI assets, including fonts, ship with the frontend and use no database rows or archive media keys.

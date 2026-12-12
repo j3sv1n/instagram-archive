@@ -1,3 +1,4 @@
+import { Splash, Wordmark } from "./Wordmark";
 import {
   useEffect,
   useState,
@@ -200,19 +201,21 @@ export function Access({ children }: { children: ReactNode }) {
     };
   }, []);
   if (!status)
-    return (
-      <p className="empty">
-        {failed
-          ? "Unable to reach the archive. Please reload."
-          : "Opening archive…"}
+    return failed ? (
+      <p className="empty" role="alert">
+        Unable to reach the archive. Please reload.
       </p>
+    ) : (
+      <Splash />
     );
   if (status.signedIn) return <>{children}</>;
   return (
     <div className="lockscreen">
       <section className="login">
         <img alt="" src="/192.png" width={58} height={58} />
-        <h1>Instagram Archive</h1>
+        <h1>
+          <Wordmark />
+        </h1>
         {status.username && <strong>@{status.username}</strong>}
         <h2>{status.setup ? "Protect your archive" : "Welcome back"}</h2>
         {status.setup && (
@@ -268,6 +271,7 @@ type Stats = {
   pending: number;
   latest: number | null;
   configured: boolean;
+  reason: string | null;
   batchSize: number;
 };
 export function PhotoSettings() {
@@ -357,11 +361,7 @@ export function PhotoSettings() {
             cached photo.
           </p>
           {!stats.configured ? (
-            <p className="muted">
-              To enable lookups, configure APIFY_ACTOR and APIFY_TOKEN in the
-              server’s private environment and restart. No usernames have been
-              sent by this screen.
-            </p>
+            <p className="muted">{stats.reason}</p>
           ) : (
             <>
               <p>

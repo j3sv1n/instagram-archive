@@ -1,4 +1,4 @@
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { pbkdf2Sync } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -89,9 +89,63 @@ test("hosted password only, no public setup", async () => {
     const cookie = response.headers.get("Set-Cookie")?.split(";")[0];
     expect((await request("threads", cookie)).status).toBe(200);
 
+    const sync = () => request("portraits/sync?mode=sample", cookie, "{}");
+    const status = () =>
+      request("portraits/status", cookie).then((r) => r.json());
+    const image = new Uint8Array([255, 216, 255, 1]);
+    const send = vi.fn(async (url: string | URL) => {
+      const path = String(url);
+      if (path.endsWith("/users/me"))
+        return Response.json({
+          data: {
+            isPaying: false,
+            plan: {
+              id: "free",
+              monthlyBasePriceUsd: 0,
+              monthlyUsageCreditsUsd: 5,
+            },
+          },
+        });
+      if (path.endsWith("/limits"))
+        return Response.json({
+          data: {
+            limits: { maxMonthlyUsageUsd: 5 },
+            current: { monthlyUsageUsd: 0 },
+          },
+        });
+      if (path.includes("/acts/apify~instagram-profile-scraper/"))
+        return Response.json([
+          {
+            username: "sample",
+            profilePicUrl: "https://example.fbcdn.net/image.jpg",
+          },
+        ]);
+      return new Response(image);
+    });
+    vi.stubGlobal("fetch", send);
+    sql.exec(
+      "CREATE TABLE objects(id TEXT PRIMARY KEY,pack TEXT,offset INTEGER); INSERT INTO portraits(handle) VALUES('sample')",
+    );
+    expect(await status()).toMatchObject({
+      configured: false,
+      reason: expect.stringContaining("API key is missing"),
+    });
+    expect((await sync()).status).toBe(409);
+    expect(send).not.toHaveBeenCalled();
+    env.APIFY_TOKEN = "synthetic";
+    const put = vi.fn(async () => {});
+    env.MEDIA = { put, get: async () => null };
+    expect(await status()).toMatchObject({ configured: true, batchSize: 4 });
+    expect(await (await sync()).json()).toMatchObject({ saved: 1, next: "" });
+    expect(put).toHaveBeenCalledWith(
+      expect.stringMatching(/^photo-[0-9a-f]{64}$/),
+      image,
+    );
+    expect(await status()).toMatchObject({ cached: 1 });
     sql.exec("UPDATE sessions SET expires=1");
     expect((await request("threads", cookie)).status).toBe(401);
   } finally {
+    vi.unstubAllGlobals();
     sql.close();
   }
 });
